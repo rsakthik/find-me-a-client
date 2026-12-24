@@ -139,6 +139,10 @@ python3 -m unittest discover -s tests
 python3 docs/build_examples.py   # remakes the pictures on the website
 ```
 
+## Contributing
+
+Suggestions are welcome, and the owner reviews every change. See [CONTRIBUTING.md](CONTRIBUTING.md), or [SECURITY.md](SECURITY.md) for a security problem.
+
 ## Credits
 
 The business finder and website check are adapted from [LeadHound](https://github.com/kalidatuna/leadhound) by kalidatuna. MIT license, the same as this project. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
