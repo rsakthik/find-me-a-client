@@ -1,0 +1,12 @@
+{
+  "name": "find-me-a-client",
+  "description": "Helps freelancers find their next client.",
+  "owner": { "name": "find-me-a-client" },
+  "plugins": [
+    {
+      "name": "find-me-a-client",
+      "source": "./",
+      "description": "Find a business you can help, build a sample of the fix, and get an offer that is ready to send."
+    }
+  ]
+}

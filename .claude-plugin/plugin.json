@@ -1,0 +1,7 @@
+{
+  "name": "find-me-a-client",
+  "version": "0.3.0",
+  "description": "Find a business you can help, build a sample of the fix, and get an offer that is ready to send.",
+  "license": "MIT",
+  "keywords": ["freelance", "clients", "web-design", "local-business"]
+}

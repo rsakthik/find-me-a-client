@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+/find-me-a-client/
+examples/**/checks.json
+examples/**/after.png
+examples/**/before.png

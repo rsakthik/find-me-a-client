@@ -1,0 +1,18 @@
+{
+  "business": "Casa Marisol",
+  "id": "example/casa-marisol",
+  "url": "http://127.0.0.1:8123/",
+  "problem": "phone_tiny_text",
+  "claim": "On a phone, the menu shrinks until most people have to zoom in to read it.",
+  "evidence": "",
+  "price": 450,
+  "currency": "USD",
+  "days": 2,
+  "included": [
+    "The new menu, added to the current website",
+    "All dishes and prices moved over",
+    "A short guide to changing prices"
+  ],
+  "sample": "sample/index.html",
+  "signature": "Sam Rivera, freelance web developer"
+}
