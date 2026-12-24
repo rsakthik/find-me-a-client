@@ -1,0 +1,18 @@
+{
+  "business": "Brightwater Dental",
+  "id": "example/brightwater-dental",
+  "url": "http://127.0.0.1:8123/",
+  "problem": "phone_sideways",
+  "claim": "On a phone, the page runs off the side, so people have to scroll sideways to read it.",
+  "evidence": "",
+  "price": 600,
+  "currency": "USD",
+  "days": 3,
+  "included": [
+    "A home page that fits every phone",
+    "An appointment request form that emails the front desk",
+    "Your current text and prices moved over"
+  ],
+  "sample": "sample/index.html",
+  "signature": "Sam Rivera, freelance web developer"
+}

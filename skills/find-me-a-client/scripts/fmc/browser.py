@@ -177,8 +177,8 @@ class Phone:
                 self.proc.wait(5)
         shutil.rmtree(self.dir, ignore_errors=True)
 
-    def size(self, width: int, height: int, mobile: bool = True):
-        self.call("Emulation.setDeviceMetricsOverride", width=width, height=height, deviceScaleFactor=2 if mobile else 1, mobile=mobile)
+    def size(self, width: int, height: int, mobile: bool = True, sharp: int = 2):
+        self.call("Emulation.setDeviceMetricsOverride", width=width, height=height, deviceScaleFactor=sharp if mobile else 1, mobile=mobile)
         if mobile:
             self.call("Emulation.setUserAgentOverride", userAgent=PHONE_UA)  # some sites send phones a different page
 
@@ -214,7 +214,14 @@ class Phone:
                 self.events.append(json.loads(self.ws.recv()))
             except TimeoutError:
                 break
-        time.sleep(settle)
+        pdf = self.run("document.contentType") == "application/pdf"
+        if pdf:  # the PDF viewer draws at half size on a sharp screen, which would make the "before" look worse than it is
+            self.size(WIDTH, HEIGHT, sharp=1)
+            if "#" not in url:  # a phone shows the page alone, fitted to the width, with no side panel
+                self.call("Page.navigate", url="about:blank")  # otherwise only the "#" part changes and nothing reloads
+                time.sleep(0.3)
+                return self.open(url + "#toolbar=0&navpanes=0&view=FitH", settle)
+        time.sleep(max(settle, 2) if pdf else settle)
         m = self.run(MEASURE)
         m["errors"] = [e["params"]["exceptionDetails"].get("exception", {}).get("description", "script error").split("\n")[0]
                        for e in self.events if e.get("method") == "Runtime.exceptionThrown"]

@@ -2,26 +2,70 @@
 
 **Type "find me a client" and get one offer that's ready to send.**
 
+[Website](https://rsakthik.github.io/find-me-a-client/) · [Install](#install) · [Examples](#examples) · [Things to say](#things-to-say)
+
 It finds a local business with a website problem you can fix, builds a working sample of the fix, and writes the message. You review it and send it yourself.
 
-<img src="docs/before-and-after.png" width="560" alt="Two phones side by side. Before: a restaurant menu too small to read. After: the same menu, easy to read, with a button to call.">
+<img src="docs/examples/casa-marisol/card.png" width="560" alt="Two phones side by side. Before: a restaurant menu too small to read. After: the same menu, easy to read, with a button to call.">
 
 *Casa Marisol is a made-up restaurant. The tool took both pictures and made this card.*
 
 ## Install
 
-In Claude Code:
+You need [Claude Code](https://code.claude.com/docs/en/setup), [Python 3.10 or newer](https://www.python.org/downloads/), and Chrome or Edge. There's no other account or key.
+
+In PowerShell or Terminal:
 
 ```bash
 claude plugin marketplace add rsakthik/find-me-a-client
 claude plugin install find-me-a-client@find-me-a-client
 ```
 
-Then start Claude Code in any folder and say **"find me a client"**.
+Then open the folder where you want your offers saved, start Claude, and ask:
 
-In another AI tool that supports skills, copy the `skills/find-me-a-client` folder into its skills folder. Only Claude Code's plugin format has been checked so far.
+```text
+claude
+> Find me a client
+```
 
-You need Python 3.10 or newer, and Chrome or Edge. There's nothing else to install, no account and no key.
+It asks one question, and you can answer in one line:
+
+```text
+78704, restaurants, nearby. I'm Sam, I build websites, $450.
+```
+
+**Prefer a download?** [Get the zip file](https://github.com/rsakthik/find-me-a-client/archive/refs/heads/main.zip), unzip it, and copy `skills/find-me-a-client` into the `.claude/skills` folder in your user folder. Other AI tools that support skills may work too, but only Claude Code's plugin format has been checked.
+
+**Something wrong?**
+
+| You see | Do this |
+| --- | --- |
+| `Marketplace file not found` | Check the spelling of `rsakthik/find-me-a-client` |
+| `No Chrome or Edge found` | Install one, or set `FMC_BROWSER` to its full path |
+| `the map servers are busy` | Wait a minute and ask again. The free map is sometimes full |
+| Python is not found | Install it, then close and reopen the terminal |
+| Claude doesn't use the tool | Type `/find-me-a-client:find-me-a-client` |
+
+To update, run `claude plugin marketplace update find-me-a-client`, then `claude plugin update find-me-a-client@find-me-a-client`.
+
+## Examples
+
+The businesses are made up. The pictures come straight from the tool, and every offer passed its checks.
+
+| Restaurant | Dentist | Bakery |
+| --- | --- | --- |
+| ![A menu too small to read, then the fixed one](docs/examples/casa-marisol/card.png) | ![A page that runs off the screen, then one that fits](docs/examples/brightwater-dental/card.png) | ![A PDF menu, then one you can tap](docs/examples/oak-street-bakery/card.png) |
+| The text is too small on a phone. $450, 2 days | The page runs off the side. $600, 3 days | The menu is a PDF. $350, 2 days |
+| [Message](examples/casa-marisol/offer/message.txt) | [Message](examples/brightwater-dental/offer/message.txt) | [Message](examples/oak-street-bakery/offer/message.txt) |
+
+## Things to say
+
+- "Find me a client near 78704"
+- "Find a dentist within walking distance of 60614"
+- "Prepare an offer for example.com"
+- "Same area as last time, but bakeries"
+- "I sent it", or "they said yes, for $450"
+- "What kind of offer gets the most replies?"
 
 ## What you get
 
@@ -74,6 +118,7 @@ Your work stays in a `find-me-a-client` folder on your computer. The tool contac
 
 ```bash
 python3 -m unittest discover -s tests
+python3 docs/build_examples.py   # remakes the pictures on the website
 ```
 
 ## Credits

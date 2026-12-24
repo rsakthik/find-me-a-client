@@ -72,16 +72,34 @@ class Finder(unittest.TestCase):
     def test_uses_next_server_when_one_is_busy(self):
         class Fake:
             calls = 0
+            places = [{"lat": "30", "lon": "-97", "display_name": "Austin"}]
 
             def request(self, url, **_):
                 if "nominatim" in url:
-                    return net.Response(200, url, {}, b'[{"lat":"30","lon":"-97","display_name":"Austin"}]')
+                    return net.Response(200, url, {}, json.dumps(self.places).encode())
                 self.calls += 1
                 if self.calls == 1:
                     return net.Response(504, url, {}, b"")
-                return net.Response(200, url, {}, b'{"elements":[{"type":"way","id":9,"tags":{"name":"X"}}]}')
-        rows, place = osm.find(Fake(), "Austin", "restaurant", 1000)
-        self.assertEqual((len(rows), place), (1, "Austin"))
+                return net.Response(200, url, {}, b'{"elements":[{"type":"way","id":9,"center":{"lat":30.01,"lon":-97},"tags":{"name":"X"}}]}')
+        rows, where = osm.find(Fake(), "Austin", "restaurant", 1000)
+        self.assertEqual((len(rows), rows[0]["km_away"]), (1, 1.1))
+        self.assertEqual(where, {"place": "Austin", "radius_km": 3.0})  # one business is few, so it looked wider
+
+    def test_postal_codes(self):
+        for yes in ("78704", "78704-1234", "SW1A 1AA", "K1A 0B1", "600017", "110-0001"):
+            self.assertTrue(osm.is_postal_code(yes), yes)
+        for no in ("Austin", "Austin, Texas", "Paris 11", "100 Mile House"):
+            self.assertFalse(osm.is_postal_code(no), no)
+
+    def test_postal_code_in_two_countries_is_not_guessed(self):
+        def hit(code, name):
+            return {"lat": "1", "lon": "1", "display_name": name, "address": {"country_code": code, "country": name}}
+        fetcher = mock.Mock()
+        fetcher.request.return_value = net.Response(200, "", {}, json.dumps([hit("us", "United States"), hit("ua", "Ukraine")]).encode())
+        with self.assertRaisesRegex(ValueError, "US .*UA"):
+            osm.geocode(fetcher, "78704")
+        self.assertEqual(osm.geocode(fetcher, "78704", "US")["name"], "United States")
+        self.assertIn("countrycodes=us", fetcher.request.call_args[0][0])
 
 
 class Message(unittest.TestCase):
@@ -135,7 +153,6 @@ class WholeOffer(unittest.TestCase):
         self.dir = tempfile.TemporaryDirectory()
         self.addCleanup(self.dir.cleanup)
         self.offer = Path(self.dir.name, "offer")
-        shutil.copytree(EXAMPLE / "offer", self.offer)
         self.live = Path(self.dir.name, "live")
         shutil.copytree(EXAMPLE / "live-site", self.live)
         server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=str(self.live)))
@@ -146,6 +163,13 @@ class WholeOffer(unittest.TestCase):
         env.start()
         self.addCleanup(env.stop)
         self.url = f"http://127.0.0.1:{server.server_port}/"
+        self.use(EXAMPLE)
+
+    def use(self, example):
+        shutil.rmtree(self.offer, ignore_errors=True)
+        shutil.rmtree(self.live)
+        shutil.copytree(example / "offer", self.offer)
+        shutil.copytree(example / "live-site", self.live)
         data = json.loads((self.offer / "offer.json").read_text(encoding="utf-8"))
         data["url"] = self.url
         (self.offer / "offer.json").write_text(json.dumps(data), encoding="utf-8")
@@ -161,6 +185,12 @@ class WholeOffer(unittest.TestCase):
             self.assertNotIn("casa marisol", p.run("document.body.innerText").lower())
         card.make("Same menu", self.offer / "before.png", self.offer / "after.png", self.offer / "card.png")
         self.assertGreater((self.offer / "card.png").stat().st_size, 20_000)
+
+    def test_every_example_passes(self):
+        for name in ("brightwater-dental", "oak-street-bakery"):
+            with self.subTest(name):
+                self.use(ROOT / "examples" / name)
+                self.assertEqual(self.failed(), [])
 
     def test_problem_already_fixed_is_caught(self):
         shutil.copy(self.offer / "sample/index.html", self.live / "index.html")

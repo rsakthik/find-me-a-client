@@ -4,13 +4,14 @@ Adapted from LeadHound (MIT, Copyright (c) 2026 kalidatuna). See THIRD_PARTY_NOT
 """
 from __future__ import annotations
 
+import math
 import random
 import re
-from urllib.parse import quote, urlencode
+from urllib.parse import urlencode
 
 from .net import FetchError
 
-NOMINATIM = "https://nominatim.openstreetmap.org/search?format=json&limit=1&q={}"
+NOMINATIM = "https://nominatim.openstreetmap.org/search?"
 OVERPASS_SERVERS = ("https://overpass-api.de/api/interpreter", "https://overpass.private.coffee/api/interpreter",
                     "https://overpass.kumi.systems/api/interpreter")
 
@@ -63,22 +64,52 @@ def category_tag(cat: str) -> tuple[str, str]:
     return CATEGORY_TAGS[cat]
 
 
-def geocode(fetcher, place: str) -> dict:
-    r = fetcher.request(NOMINATIM.format(quote(place)))
+def is_postal_code(place: str) -> bool:
+    """78704, 78704-1234, SW1A 1AA, K1A 0B1, 600017, 110-0001"""
+    p = place.strip()
+    return bool(re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9 -]{2,9}", p)) and any(c.isdigit() for c in p) and not re.search(r"[A-Za-z]{3}", p)
+
+
+def geocode(fetcher, place: str, country: str = "") -> dict:
+    """A postal code means different places in different countries, so an unclear one is an error, not a guess."""
+    postal = is_postal_code(place)
+    if country and not re.fullmatch(r"[A-Za-z]{2}", country):
+        raise ValueError("country must be a two-letter code, such as US, GB or IN")
+    code = re.sub(r"^(\d{5})-\d{4}$", r"\1", place.strip())  # US zip+4: the map only knows the first five
+    query = {"format": "json", "limit": 10 if postal else 1, "addressdetails": 1, "accept-language": "en",
+             "postalcode" if postal else "q": code}
+    if country:
+        query["countrycodes"] = country.lower()
+    r = fetcher.request(NOMINATIM + urlencode(query))
     if r.status >= 400:
         raise FetchError(f"place search failed: HTTP {r.status}")
     hits = r.json()
     if not hits:
-        raise ValueError(f"place not found: {place}")
-    return {"lat": float(hits[0]["lat"]), "lon": float(hits[0]["lon"]), "name": hits[0].get("display_name", place)}
+        raise ValueError(f"place not found: {place}. Try the town and country instead")
+    if postal and not country:
+        names = {}
+        for h in hits:
+            a = h.get("address", {})
+            names.setdefault(a.get("country_code", "").upper(), a.get("country", "?"))
+        if len(names) > 1:
+            raise ValueError(f"{place} is a postal code in more than one country. Add --country with one of: "
+                             + ", ".join(f"{k} ({v})" for k, v in names.items()))
+    h = hits[0]
+    return {"lat": float(h["lat"]), "lon": float(h["lon"]), "name": h.get("display_name", place)}
+
+
+def distance_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
+    a, b = math.radians(lat1), math.radians(lat2)
+    x = math.sin((b - a) / 2) ** 2 + math.cos(a) * math.cos(b) * math.sin(math.radians(lon2 - lon1) / 2) ** 2
+    return round(12742 * math.asin(math.sqrt(x)), 1)
 
 
 def build_query(category: str, lat: float, lon: float, radius: int) -> str:
     k, v = category_tag(category)
-    return f'[out:json][timeout:60];nwr["{k}"="{v}"]["name"](around:{int(radius)},{lat},{lon});out center tags 800;'
+    return f'[out:json][timeout:20];nwr["{k}"="{v}"]["name"](around:{int(radius)},{lat},{lon});out center tags 800;'
 
 
-def parse(data: dict) -> list[dict]:
+def parse(data: dict, near: dict | None = None) -> list[dict]:
     """Independent businesses only: a chain's local branch cannot buy a website."""
     out = []
     for el in data.get("elements", []):
@@ -89,25 +120,40 @@ def parse(data: dict) -> list[dict]:
         if site and not site.startswith(("http://", "https://")):
             site = "http://" + site
         osm = f"{el.get('type', 'node')}/{el.get('id')}"
+        at = el if "lat" in el else el.get("center", {})
+        away = distance_km(near["lat"], near["lon"], at["lat"], at["lon"]) if near and "lat" in at else None
         out.append({"id": osm, "name": t["name"], "website": site,
                     "phone": t.get("phone") or t.get("contact:phone") or "",
                     "email": t.get("email") or t.get("contact:email") or "",
-                    "city": t.get("addr:city", ""), "map": f"https://www.openstreetmap.org/{osm}"})
+                    "city": t.get("addr:city", ""), "postal_code": t.get("addr:postcode", ""), "km_away": away,
+                    "map": f"https://www.openstreetmap.org/{osm}"})
     return out
 
 
-def find(fetcher, place: str, category: str, radius: int) -> tuple[list[dict], str]:
+def find(fetcher, place: str, category: str, radius: int, country: str = "") -> tuple[list[dict], dict]:
+    """Businesses near a town or postal code, and where the search looked. Looks wider once if it finds very few."""
     category_tag(category)  # a typo fails before any request
-    g = geocode(fetcher, place)
+    g = geocode(fetcher, place, country)
+    found = search(fetcher, g, category, radius)
+    if len(found) < 8:
+        try:
+            wider = search(fetcher, g, category, radius * 3)
+            found, radius = wider, radius * 3
+        except FetchError:
+            if not found:
+                raise  # otherwise the few we have are still useful
+    random.shuffle(found)  # so everyone in one town is not sent to the same first few businesses
+    return found, {"place": g["name"], "radius_km": radius / 1000}
+
+
+def search(fetcher, g: dict, category: str, radius: int) -> list[dict]:
     body = urlencode({"data": build_query(category, g["lat"], g["lon"], radius)}).encode()
     errors = []
     for url in OVERPASS_SERVERS:  # the main server is often busy: try the next
         try:
-            r = fetcher.request(url, method="POST", data=body, timeout=70)
+            r = fetcher.request(url, method="POST", data=body, timeout=25)
             if r.status < 400:
-                found = parse(r.json())
-                random.shuffle(found)  # so everyone in one city is not sent to the same first few businesses
-                return found, g["name"]
+                return parse(r.json(), g)
             errors.append(f"HTTP {r.status}")
         except (FetchError, ValueError) as e:
             errors.append(str(e)[-80:])

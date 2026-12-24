@@ -21,7 +21,7 @@ def show(x) -> None:
 def cmd_find(a):
     known = {r["id"] for r in clients.load(a.book)}
     fetcher = Fetcher()
-    rows, place = osm.find(fetcher, a.place, a.type, a.radius)
+    rows, where = osm.find(fetcher, a.place, a.type, int(a.km * 1000), a.country)
     rows = [r for r in rows if r["id"] not in known]
     with_site = [r for r in rows if r["website"]][:a.check]
     with ThreadPoolExecutor(6) as pool:
@@ -30,7 +30,7 @@ def cmd_find(a):
     if len(with_site) > 2 and all(r["unclear"] or r["problems"][:1] and r["problems"][0]["code"] == "down" for r in with_site):
         raise FetchError(f"none of {len(with_site)} websites could be opened, so the trouble is probably this internet connection")
     ranked = sorted((r for r in with_site if r["problems"]), key=lambda r: -r["score"])
-    show({"place": place, "businesses": len(rows), "checked": len(with_site), "best": ranked[:a.limit],
+    show({"searched": where, "businesses": len(rows), "checked": len(with_site), "best": ranked[:a.limit],
           "no_website_listed": [r for r in rows if not r["website"]][:a.limit],
           "note": "The map can be out of date. Open a site, or search for one, before you say anything about it."})
 
@@ -93,9 +93,10 @@ def main(argv=None) -> int:
         return s
 
     s = add("find", cmd_find, "find local businesses whose website has a problem you can show")
-    s.add_argument("place")
+    s.add_argument("place", help='a postal code or a town: 78704, "Austin, Texas"')
+    s.add_argument("--country", default="", help="two-letter country code, such as US or IN. Use it with a postal code")
     s.add_argument("--type", default="restaurant", help="restaurant, dentist, plumber... or a map tag such as shop=bicycle")
-    s.add_argument("--radius", type=int, default=4000, help="metres from the centre")
+    s.add_argument("--km", type=float, default=4, help="how far to look from the centre, in kilometres")
     s.add_argument("--check", type=int, default=20, help="how many websites to check")
     s.add_argument("--limit", type=int, default=5)
     s = add("check", cmd_check, "check one website, on a phone too")
