@@ -58,14 +58,14 @@ Then ask the rest together with the `AskUserQuestion` tool, so the user can choo
 
 | Question | Options |
 | --- | --- |
-| What kind of business? | Restaurants and cafes, Dentists and clinics, Home services such as plumbers, Surprise me |
+| What kind of business? | Restaurants and cafes (`food`), Dentists and clinics (`health`), Home services such as plumbers (`home_services`), Surprise me. Swap one for what suits the area, such as Cabins and lodging (`lodging`) |
 | How far should I look? | Nearby (5 km), Walking distance (2 km), The whole town (12 km) |
 | Your usual price for a one or two day job? | Three round amounts in their currency, such as $300, $450 and $750 |
 
 The user can always type their own answer instead. Without that tool, ask the same things as a numbered list in one message.
 
 - If their first message already has some answers, skip those. "Find me a dentist near 60614" needs no question about place or kind.
-- An option can cover several kinds. Pick the one that suits the area, run `find` with it, and say which you used.
+- The word in brackets is the `--type` for that option. It searches all those kinds in one go. Do not show the word to the user.
 - If they gave a town but no postal code, ask: "Any zip code or neighborhood, or the whole town?" Do not ask if the town is small or they already said "whole town".
 - If they gave a website, ask only for their name and price.
 - Distances: walking is `--km 2`, nearby is `--km 5`, the whole town is `--km 12`.

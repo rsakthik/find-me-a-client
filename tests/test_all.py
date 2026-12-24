@@ -96,6 +96,14 @@ class Finder(unittest.TestCase):
             with self.assertRaises(ValueError):
                 osm.build_query(bad, 0, 0, 100)
 
+    def test_a_group_is_one_request(self):
+        q = osm.build_query("lodging", 1, 2, 100)
+        self.assertEqual(q.count("nwr["), 1)
+        self.assertIn('"tourism"~"^(hotel|motel|guest_house|chalet|', q)
+        for kinds in osm.GROUPS.values():
+            self.assertLessEqual(set(kinds), set(osm.CATEGORY_TAGS))
+        self.assertIn('nwr["shop"="bicycle"]', osm.build_query("shop=bicycle", 1, 2, 100))
+
     def test_uses_next_server_when_one_is_busy(self):
         class Fake:
             calls = 0

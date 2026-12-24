@@ -172,7 +172,7 @@ def main(argv=None) -> int:
     s = add("find", cmd_find, "find local businesses whose website has a problem you can show")
     s.add_argument("place", help='a postal code or a town: 78704, "Austin, Texas"')
     s.add_argument("--country", default="", help="two-letter country code, such as US or IN. Use it with a postal code")
-    s.add_argument("--type", default="restaurant", help="restaurant, dentist, plumber... or a map tag such as shop=bicycle")
+    s.add_argument("--type", default="restaurant", help="lodging, food, health, home_services, one kind such as dentist, or a map tag such as shop=bicycle")
     s.add_argument("--km", type=float, default=4, help="how far to look from the centre, in kilometres")
     s.add_argument("--check", type=int, default=30, help="how many websites to check at most")
     s.add_argument("--limit", type=int, default=3, help="how many to put on the shortlist")
