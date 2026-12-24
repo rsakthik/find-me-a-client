@@ -20,7 +20,8 @@ from . import __version__
 
 USER_AGENT = f"find-me-a-client/{__version__}"
 MAX_BYTES = 3_000_000
-HOST_WAIT = {"nominatim.openstreetmap.org": 1.1}
+HOST_WAIT = {"nominatim.openstreetmap.org": 1.1,
+             "overturemaps-us-west-2.s3.us-west-2.amazonaws.com": 0}  # built for many small reads at once
 
 
 class FetchError(Exception):
@@ -117,18 +118,18 @@ class Fetcher:
         with self._lock:
             now = time.monotonic()
             at = max(now, self._next.get(host, 0))
-            self._next[host] = at + max(self.wait, HOST_WAIT.get(host, 0))
+            self._next[host] = at + HOST_WAIT.get(host, self.wait)
         time.sleep(at - now)
 
     def request(self, url: str, method: str = "GET", data: bytes | None = None, headers: dict | None = None,
-                timeout: float | None = None) -> Response:
+                timeout: float | None = None, most: int = MAX_BYTES) -> Response:
         check_url(url)
         self._pause(urlparse(url).netloc)
         req = urllib.request.Request(url, data=data, method=method,
                                      headers={"User-Agent": USER_AGENT, **(headers or {})})
         try:
             with _opener.open(req, timeout=timeout or self.timeout) as r:
-                return Response(r.status, r.geturl(), {k.lower(): v for k, v in r.headers.items()}, r.read(MAX_BYTES))
+                return Response(r.status, r.geturl(), {k.lower(): v for k, v in r.headers.items()}, r.read(most))
         except _Away as e:
             return Response(302, url, {}, b"", moved_to=str(e))
         except urllib.error.HTTPError as e:

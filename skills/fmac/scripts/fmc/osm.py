@@ -153,8 +153,9 @@ def parse(data: dict, near: dict | None = None) -> list[dict]:
     return out
 
 
-def find(fetcher, place: str, category: str, radius: int, country: str = "") -> tuple[list[dict], dict]:
+def find(fetcher, place: str, category: str, radius: int, country: str = "", search=None) -> tuple[list[dict], dict]:
     """Businesses near a town or postal code, and where the search looked. Looks wider once if it finds very few."""
+    search = search or globals()["search"]
     category_tags(category)  # a typo fails before any request
     g = geocode(fetcher, place, country)
     found = search(fetcher, g, category, radius)
