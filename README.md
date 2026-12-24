@@ -1,6 +1,6 @@
 # find-me-a-client
 
-**Type "find me a client" pick from three businesses, and get an offer that's ready to send.**
+**Type `/fmac` pick from three businesses, and get an offer that's ready to send.**
 
 [Website](https://rsakthik.github.io/find-me-a-client/) · [Install](#install) · [Examples](#examples) · [Things to say](#things-to-say)
 
@@ -25,16 +25,16 @@ Then open the folder where you want your offers saved, start Claude, and ask:
 
 ```text
 claude
-> Find me a client
+> /fmac
 ```
 
-It asks one question, and you can answer in one line:
+It asks for your zip or postal code and name, then lets you pick the kind of business, distance and price from a list. In a hurry? Say it all in one line instead:
 
 ```text
-78704, restaurants, nearby. I'm Sam, I build websites, $450.
+Find me a client near 78704, restaurants, nearby. I'm Sam, I build websites, $450.
 ```
 
-**Prefer a download?** [Get the zip file](https://github.com/rsakthik/find-me-a-client/archive/refs/heads/main.zip), unzip it, and copy `skills/find-me-a-client` into the `.claude/skills` folder in your user folder. Other AI tools that support skills may work too, but only Claude Code's plugin format has been checked.
+**Prefer a download?** [Get the zip file](https://github.com/rsakthik/find-me-a-client/archive/refs/heads/main.zip), unzip it, and copy `skills/fmac` into the `.claude/skills` folder in your user folder. Other AI tools that support skills may work too, but only Claude Code's plugin format has been checked.
 
 **Something wrong?**
 
@@ -44,7 +44,7 @@ It asks one question, and you can answer in one line:
 | `No Chrome or Edge found` | Install one, or set `FMC_BROWSER` to its full path |
 | `the map servers are busy` | Wait a minute and ask again. The free map is sometimes full |
 | Python is not found | Install it, then close and reopen the terminal |
-| Claude doesn't use the tool | Type `/find-me-a-client:find-me-a-client` |
+| Claude doesn't use the tool | Type `/fmac` |
 
 To update, run `claude plugin marketplace update find-me-a-client`, then `claude plugin update find-me-a-client@find-me-a-client`.
 
@@ -62,7 +62,7 @@ The businesses are made up. The pictures come straight from the tool, and every 
 
 The search aims to show you three businesses in about a minute, and `--seconds` changes that limit. A busy map server can add to it. Building the sample and message for the one you pick takes a few more minutes.
 
-If a search runs much longer than that, Claude is probably searching the web by itself. Stop it and type `/find-me-a-client:find-me-a-client`.
+If a search runs much longer than that, Claude is probably searching the web by itself. Stop it and type `/fmac`.
 
 ## Staying safe
 
@@ -76,7 +76,21 @@ Small business websites get hacked, and some send visitors to gambling or malwar
 
 It can't catch everything, and it isn't antivirus software. Keep yours on, and don't open a site it warns you about.
 
+## Commands
+
+| Type | What happens |
+| --- | --- |
+| `/fmac` | Walks you through everything |
+| `/fmac search 30060` | Finds three businesses near that zip code |
+| `/fmac offer example.com` | Builds the sample, price and message for that website |
+| `/fmac track` | Records who replied and who paid, and shows what works |
+| `/fmac share` | Makes a before-and-after picture to post, with the name hidden |
+
+If another plugin already uses `/fmac`, type `/find-me-a-client:fmac`.
+
 ## Things to say
+
+You don't need the commands. Plain words work too:
 
 - "Find me a client near 78704"
 - "Find a dentist within walking distance of 60614"
@@ -121,7 +135,7 @@ cd examples/casa-marisol/live-site && python3 -m http.server 8123 --bind 127.0.0
 In a second terminal, from the main folder:
 
 ```bash
-FMC_ALLOW_PRIVATE=1 python3 skills/find-me-a-client/scripts/fmc.py gate examples/casa-marisol/offer
+FMC_ALLOW_PRIVATE=1 python3 skills/fmac/scripts/fmc.py gate examples/casa-marisol/offer
 ```
 
 `FMC_ALLOW_PRIVATE` lets the tool open a site on your own computer. It normally refuses to.

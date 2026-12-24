@@ -14,10 +14,10 @@ from pathlib import Path
 from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(ROOT / "skills/find-me-a-client/scripts"))
+sys.path.insert(0, str(ROOT / "skills/fmac/scripts"))
 from fmc import browser, card, clients, gate, net, osm, site  # noqa: E402
 
-spec = importlib.util.spec_from_file_location("fmc_cli", ROOT / "skills/find-me-a-client/scripts/fmc.py")
+spec = importlib.util.spec_from_file_location("fmc_cli", ROOT / "skills/fmac/scripts/fmc.py")
 fmc_cli = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(fmc_cli)
 

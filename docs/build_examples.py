@@ -13,7 +13,7 @@ import threading
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(ROOT / "skills/find-me-a-client/scripts"))
+sys.path.insert(0, str(ROOT / "skills/fmac/scripts"))
 from fmc import card, gate  # noqa: E402
 from fmc.browser import Phone  # noqa: E402
 

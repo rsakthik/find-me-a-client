@@ -1,6 +1,7 @@
 ---
-name: find-me-a-client
+name: fmac
 description: Finds local businesses with a website problem the user can fix, safely and in about a minute, then builds a working sample of the fix with a price and a message to send. Use this instead of searching the web yourself whenever someone asks to find a client, clients, leads, prospects, freelance work or local businesses that need a website, or to pitch or prepare an offer for a business.
+argument-hint: "[search <zip or town> | offer <website> | track | share]"
 license: MIT
 compatibility: Needs Python 3.10+, Chrome or Edge, and internet access.
 ---
@@ -33,34 +34,52 @@ Everything is in `scripts/fmc.py`, next to this file. In Claude Code that is `"$
 | `fmc.py log <id> <stage>` | Remembers a business: ready, sent, replied, won, lost, skipped |
 | `fmc.py stats` | Shows which problems got replies |
 
+## What the user typed after the command
+
+| They typed | Do this |
+| --- | --- |
+| Nothing | All the steps below, from the start |
+| `search <zip or town>` | Steps 1 to 3 for that place. Carry on to step 4 when they pick a business |
+| `offer <website>` | Steps 1 and 4 to 9 for that website. With no website, offer the businesses on the last shortlist |
+| `track` | Ask which business and what happened, unless they said so. Run `log`, then `stats`, and sum up in two sentences |
+| `share` | See "Sharing the picture". With several offers, ask which one |
+
+Plain words work the same way: "find me a dentist near 60614" is a search, and "they said yes, for $450" is track. If the word is not on this list, treat the whole text as a normal request. Every rule above applies to each action.
+
 ## Steps
 
-**1. Ask everything once, before searching.** Read `find-me-a-client/profile.json`. Then send one short message that asks only for what is still missing, numbered, with an example answer. Never start a search and come back for a detail later.
+**1. Ask before searching: type one thing, then pick the rest.** Read `find-me-a-client/profile.json`. Ask only for what is still missing. Never start a search and come back for a detail later.
 
-First time, when the user only said "find me a client":
+First time, when the user only said "find me a client", send one short line, because a postal code cannot be picked from a list:
 
-> A few quick things, and you can answer in one line:
-> 1. **Where?** A zip or postal code is best. A town works too.
-> 2. **What kind of business?** Such as restaurants, dentists or plumbers. Or say "surprise me".
-> 3. **How far?** Walking distance, nearby or the whole town.
-> 4. **You:** your name, what you do, and your usual price for a one or two day job.
->
-> For example: "78704, restaurants, nearby. I'm Sam, I build websites, $450."
+> What's your zip or postal code, and your name for the message?
 
+Then ask the rest together with the `AskUserQuestion` tool, so the user can choose instead of type:
+
+| Question | Options |
+| --- | --- |
+| What kind of business? | Restaurants and cafes, Dentists and clinics, Home services such as plumbers, Surprise me |
+| How far should I look? | Nearby (5 km), Walking distance (2 km), The whole town (12 km) |
+| Your usual price for a one or two day job? | Three round amounts in their currency, such as $300, $450 and $750 |
+
+The user can always type their own answer instead. Without that tool, ask the same things as a numbered list in one message.
+
+- If their first message already has some answers, skip those. "Find me a dentist near 60614" needs no question about place or kind.
+- An option can cover several kinds. Pick the one that suits the area, run `find` with it, and say which you used.
 - If they gave a town but no postal code, ask: "Any zip code or neighborhood, or the whole town?" Do not ask if the town is small or they already said "whole town".
-- If they gave a website, ask only for item 4.
+- If they gave a website, ask only for their name and price.
 - Distances: walking is `--km 2`, nearby is `--km 5`, the whole town is `--km 12`.
 - "Surprise me": choose a kind of business that depends on local customers, and say which one you chose.
 - Work out the country from the postal code, currency or town, and pass it as `--country`. Ask only if it is truly unclear.
 - Save the answers in `profile.json`: name, work, price, currency, country, and the last place, type and distance.
 
-When the profile is already there, ask one thing: "Same as last time, restaurants near 78704? Or somewhere new?" If their message already answers it, do not ask at all.
+When the profile is already there, ask one thing with the same tool: "Same as last time, restaurants near 78704?" The options are the same search, another kind of business, and a new place. If their message already answers it, do not ask at all.
 
 This version works best for people who build or fix websites. Say so if they do something else.
 
 **2. Find three, fast.** If the user gave a website, use `check --shot` on it and go to step 4. Otherwise tell the user "This takes about a minute", and run `find` once. It does the searching, checking and pictures, so do no research of your own. Run `stats` first only when there is history.
 
-**3. Show the shortlist straight away.** Look at the pictures, then show up to three businesses, one line each: name, how far, the problem in plain words. Say where it looked, using `searched`, so a wrong place is caught early. Put your pick first, where the problem is obvious in two seconds and the user could finish the fix in a day or two, and ask which one to prepare. If the user said to choose for them, carry on with your pick. Leave out a site marked `unclear`, or one where a cookie banner or error is all the picture shows.
+**3. Show the shortlist straight away.** Look at the pictures, then show up to three businesses, one line each: name, how far, the problem in plain words. Say where it looked, using `searched`, so a wrong place is caught early. Put your pick first, where the problem is obvious in two seconds and the user could finish the fix in a day or two, and ask which one to prepare, using `AskUserQuestion` with one option per business and your pick first. If the user said to choose for them, carry on with your pick. Leave out a site marked `unclear`, or one where a cookie banner or error is all the picture shows.
 
 - If a postal code is in more than one country, ask which one.
 - If nothing useful comes back, offer two choices: a wider area or another kind of business. Do not keep searching on your own.

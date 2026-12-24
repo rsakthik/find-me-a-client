@@ -2,7 +2,7 @@
 
 ## LeadHound
 
-The business finder (`osm.py`), website check (`site.py`) and web client (`net.py`) in `skills/find-me-a-client/scripts/fmc/` are adapted from [LeadHound](https://github.com/kalidatuna/leadhound).
+The business finder (`osm.py`), website check (`site.py`) and web client (`net.py`) in `skills/fmac/scripts/fmc/` are adapted from [LeadHound](https://github.com/kalidatuna/leadhound).
 
 ```text
 MIT License
@@ -27,3 +27,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
+
+## frontend-design
+
+The design guide (`skills/fmac/references/design.md`) is written for this project, and builds on ideas from Anthropic's [frontend-design](https://github.com/anthropics/skills/tree/main/skills/frontend-design) skill, which is under the Apache License 2.0.
