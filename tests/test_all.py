@@ -40,6 +40,14 @@ class SiteCheck(unittest.TestCase):
         self.assertEqual(codes('<div id=root></div><script src="app.js"></script>'), [])
 
 
+    def test_our_own_network_block_is_not_their_problem(self):
+        fetcher = mock.Mock()
+        fetcher.request.side_effect = net.BlockedHere("Tunnel connection failed: 403")
+        res = site.check("a.test", fetcher)
+        self.assertEqual(res["problems"], [])
+        self.assertTrue(res["unclear"])
+
+
 class Safety(unittest.TestCase):
     def test_private_addresses_refused(self):
         with mock.patch.dict(os.environ, {"FMC_ALLOW_PRIVATE": ""}):

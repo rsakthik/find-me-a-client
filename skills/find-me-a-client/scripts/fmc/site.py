@@ -9,7 +9,7 @@ import time
 from html.parser import HTMLParser
 from urllib.parse import urljoin, urlparse
 
-from .net import CertificateError, FetchError
+from .net import BlockedHere, CertificateError, FetchError
 
 BLOCKED = (401, 403, 406, 429, 503)  # the site refuses robots; people probably see it fine
 COPYRIGHT = re.compile(r"(?:©|copyright)\s*(?:\d{4}\s*[-–]\s*)?((?:19|20)\d{2})", re.I)
@@ -114,6 +114,9 @@ def check(url: str, fetcher, links: int = 6) -> dict:
     add = res["problems"].append
     try:
         r = fetcher.request(url)
+    except BlockedHere as e:
+        res["unclear"] = f"This network does not allow the site, so it was not checked. {e}"
+        return res
     except CertificateError as e:
         add(problem("certificate", "Browsers show a security warning before the site opens", str(e)))
         return res

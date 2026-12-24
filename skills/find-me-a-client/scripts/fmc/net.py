@@ -31,6 +31,10 @@ class CertificateError(FetchError):
     pass
 
 
+class BlockedHere(FetchError):
+    """Our own network refused the address, so it says nothing about the website."""
+
+
 def is_public_host(host: str) -> bool:
     """False for localhost, home networks and cloud metadata addresses. A web page must not steer us there."""
     if os.environ.get("FMC_ALLOW_PRIVATE") == "1":  # used by the tests, which run a local website
@@ -104,5 +108,6 @@ class Fetcher:
             return Response(e.code, e.geturl() or url, {k.lower(): v for k, v in (e.headers or {}).items()}, b"")
         except (OSError, ValueError, urllib.error.URLError) as e:
             reason = getattr(e, "reason", e)
-            kind = CertificateError if isinstance(reason, ssl.SSLCertVerificationError) else FetchError
+            kind = (CertificateError if isinstance(reason, ssl.SSLCertVerificationError)
+                    else BlockedHere if "Tunnel connection failed" in str(reason) else FetchError)
             raise kind(f"{url[:120]}: {reason}") from e

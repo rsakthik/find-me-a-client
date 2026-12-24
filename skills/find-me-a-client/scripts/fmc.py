@@ -27,6 +27,8 @@ def cmd_find(a):
     with ThreadPoolExecutor(6) as pool:
         for r, res in zip(with_site, pool.map(lambda r: site.check(r["website"], fetcher), with_site)):
             r["problems"], r["unclear"], r["score"] = res["problems"], res["unclear"], site.score(res)
+    if len(with_site) > 2 and all(r["unclear"] or r["problems"][:1] and r["problems"][0]["code"] == "down" for r in with_site):
+        raise FetchError(f"none of {len(with_site)} websites could be opened, so the trouble is probably this internet connection")
     ranked = sorted((r for r in with_site if r["problems"]), key=lambda r: -r["score"])
     show({"place": place, "businesses": len(rows), "checked": len(with_site), "best": ranked[:a.limit],
           "no_website_listed": [r for r in rows if not r["website"]][:a.limit],
@@ -35,7 +37,7 @@ def cmd_find(a):
 
 def cmd_check(a):
     res = site.check(a.url, Fetcher())
-    if not a.quick and not any(p["code"] in ("down", "certificate") for p in res["problems"]):
+    if not a.quick and not res["unclear"].startswith("This network") and not any(p["code"] in ("down", "certificate") for p in res["problems"]):
         with Phone() as phone:
             m = phone.open(res["final_url"])
             if m["status"] in site.BLOCKED:
