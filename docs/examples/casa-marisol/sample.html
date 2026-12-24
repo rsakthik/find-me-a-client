@@ -1,18 +1,41 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex"><title>Casa Marisol menu (sample)</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&family=Shrikhand&display=swap">
 <style>
-*{box-sizing:border-box}body{margin:0;font:17px/1.4 system-ui,sans-serif;color:#40210f;background:#fffaf0}
-header{background:#7a1f1f;color:#fff;padding:20px 18px}h1{font:italic 34px/1.1 Georgia,serif;margin:0 0 4px}
-.call{display:block;background:#f2b632;color:#40210f;font-weight:700;text-align:center;padding:14px;margin-top:14px;border-radius:12px;text-decoration:none}
-nav{position:sticky;top:0;display:flex;gap:6px;overflow-x:auto;padding:10px 14px;background:#fffaf0;border-bottom:1px solid #e8d6b0}
-nav a,nav button{flex:none;font:600 16px system-ui,sans-serif;min-height:44px;padding:10px 13px;border:0;border-radius:22px;background:#f6e6c4;color:#40210f;text-decoration:none}
-button[aria-pressed=true]{background:#2f6b3c;color:#fff}main{padding:0 18px 30px}h2{font:italic 26px Georgia,serif;color:#7a1f1f;margin:22px 0 4px;scroll-margin-top:70px}
-.dish{display:flex;justify-content:space-between;gap:14px;padding:11px 0;border-bottom:1px solid #eeddb9}.dish b,.dish span{display:block}.dish b{font-size:18px}.dish span{font-size:15px}
-.veg .dish:not([data-veg]){display:none}footer{padding:16px 18px;background:#f6e6c4;font-size:15px}
+:root{--maroon:#7a1f1f;--gold:#f6b521;--leaf:#1f6f54;--pink:#e2457b;--ink:#35120f;--sign:Shrikhand,Georgia,serif}
+*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;font:17px/1.45 Figtree,system-ui,sans-serif;color:var(--ink);background:#fff;padding-bottom:76px}
+a,button{font:inherit;color:inherit}:focus-visible{outline:3px solid var(--leaf);outline-offset:3px}
+header{background:var(--gold);text-align:center;padding:0 0 24px;overflow:hidden}.flags{display:block;width:100%;height:92px}
+h1{font:400 56px/1 var(--sign);color:var(--maroon);margin:10px 16px 12px}header p{margin:0 auto;max-width:19em;font-weight:600}
+nav{position:sticky;top:0;z-index:1;display:flex;background:var(--maroon);padding:0 6px}
+nav a{flex:1;display:grid;place-items:center;min-height:52px;color:#fff;font-weight:600;text-decoration:none}
+main{max-width:620px;margin:auto;padding:0 18px 12px}
+.star{margin:22px 0 4px;padding:20px 18px 18px;background:var(--maroon);color:#fff;border-radius:4px 4px 28px 28px}
+.star h2{color:var(--gold);margin:0;display:flex;justify-content:space-between;align-items:baseline}.star p{margin:6px 0 0}.star b{font:800 22px Figtree,sans-serif;color:#fff}
+.pick{display:flex;align-items:center;gap:12px;width:100%;min-height:52px;margin-top:14px;padding:0;border:0;background:none;font-weight:600;text-align:left}
+.pick i{flex:none;width:52px;height:30px;border-radius:15px;background:#cdbdb9;position:relative;transition:background .15s}.pick i:after{content:"";position:absolute;inset:4px auto auto 4px;width:22px;height:22px;border-radius:50%;background:#fff;transition:left .15s}
+.pick[aria-pressed=true] i{background:var(--leaf)}.pick[aria-pressed=true] i:after{left:26px}
+section{scroll-margin-top:56px;padding-top:20px}h2{font:400 34px/1.1 var(--sign);color:var(--maroon);margin:0 0 6px}
+.dish{display:grid;grid-template-columns:1fr auto;gap:0 16px;padding:12px 0}.dish b{font-size:19px;font-weight:800}.dish strong{font-size:19px;font-variant-numeric:tabular-nums}.dish span{grid-column:1;color:#6b4541}.dish em{font-style:normal;font-weight:600;color:var(--leaf)}
+.veg .dish:not([data-veg]),.veg .star{display:none}
+footer{background:#f4ecea;padding:18px;text-align:center;font-size:15px}
+.call{position:fixed;inset:auto 0 0;display:flex;align-items:center;justify-content:center;min-height:64px;background:var(--leaf);color:#fff;font-weight:800;font-size:19px;text-decoration:none}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
 </style></head><body>
-<header><h1>Casa Marisol</h1>Open Tuesday to Sunday, 11am to 9pm<a class="call" href="tel:+15555550142">Call to order, (555) 555-0142</a></header>
-<nav><button id="veg" aria-pressed="false">Vegetarian</button><a href="#tacos">Tacos</a><a href="#bowls">Bowls</a><a href="#sides">Sides</a><a href="#drinks">Drinks</a></nav>
-<main><h2 id="tacos">Tacos</h2><div class="dish"><div><b>Al pastor</b><span>Pork, pineapple, onion</span></div><strong>$4.50</strong></div><div class="dish"><div><b>Carne asada</b><span>Grilled steak, salsa verde</span></div><strong>$5.00</strong></div><div class="dish" data-veg><div><b>Papa con rajas</b><span>Potato, poblano, crema · vegetarian</span></div><strong>$4.00</strong></div><div class="dish"><div><b>Baja fish</b><span>Cabbage, lime, chipotle</span></div><strong>$5.50</strong></div><h2 id="bowls">Bowls</h2><div class="dish"><div><b>Pollo bowl</b><span>Chicken, rice, black beans</span></div><strong>$12.00</strong></div><div class="dish" data-veg><div><b>Nopal bowl</b><span>Cactus, corn, avocado · vegetarian</span></div><strong>$11.00</strong></div><div class="dish"><div><b>Barbacoa bowl</b><span>Slow beef, rice, pickled onion</span></div><strong>$13.50</strong></div><h2 id="sides">Sides</h2><div class="dish" data-veg><div><b>Elote</b><span>Corn, cotija, chile · vegetarian</span></div><strong>$5.00</strong></div><div class="dish" data-veg><div><b>Chips and guacamole</b><span>Made to order · vegetarian</span></div><strong>$7.50</strong></div><div class="dish"><div><b>Charro beans</b><span>Pinto beans, bacon</span></div><strong>$4.00</strong></div><h2 id="drinks">Drinks</h2><div class="dish" data-veg><div><b>Agua de jamaica</b><span>Hibiscus, lightly sweet · vegetarian</span></div><strong>$3.50</strong></div><div class="dish" data-veg><div><b>Horchata</b><span>Rice, cinnamon · vegetarian</span></div><strong>$3.50</strong></div></main><footer>This is a sample made to show an idea. It is not Casa Marisol's website.</footer>
-<script>document.getElementById("veg").onclick=e=>{const on=document.querySelector("main").classList.toggle("veg");e.target.setAttribute("aria-pressed",on)}</script>
+<header><svg class="flags" viewBox="0 0 390 92" preserveAspectRatio="xMidYMin slice" aria-hidden="true"><defs>
+<path id="f" fill-rule="evenodd" d="M0 0h70v56l-7 9-7-9-7 9-7-9-7 9-7-9-7 9-7-9-7 9-7-9zM35 12l5 10 10 4-10 4-5 10-5-10-10-4 10-4zM11 9l4 5-4 5-4-5zM59 9l4 5-4 5-4-5zM11 35l4 5-4 5-4-5zM59 35l4 5-4 5-4-5z"/></defs>
+<path d="M-5 6Q195 34 395 6" fill="none" stroke="#35120f" stroke-width="2"/>
+<use href="#f" transform="translate(4 9) rotate(4)" fill="#e2457b"/><use href="#f" transform="translate(81 15) rotate(2)" fill="#1f6f54"/><use href="#f" transform="translate(160 19)" fill="#7a1f1f"/><use href="#f" transform="translate(239 17.5) rotate(-2)" fill="#e2457b"/><use href="#f" transform="translate(316 14) rotate(-4)" fill="#1f6f54"/></svg>
+<h1>Casa Marisol</h1><p>Tortillas pressed by hand every morning. Open Tuesday to Sunday, 11am to 9pm.</p></header>
+<nav aria-label="Menu"><a href="#tacos">Tacos</a><a href="#bowls">Bowls</a><a href="#sides">Sides</a><a href="#drinks">Drinks</a></nav>
+<main><div class="star"><h2>Al pastor <b>$4.50</b></h2><p>Pork, pineapple, onion. It turns slowly on the spit all day. Come early, because when it is gone, it is gone.</p></div>
+<button class="pick" id="veg" aria-pressed="false"><i></i>Show vegetarian only</button>
+<section id="tacos"><h2>Tacos</h2><div class="dish"><b>Carne asada</b><strong>$5.00</strong><span>Grilled steak, salsa verde</span></div><div class="dish" data-veg><b>Papa con rajas</b><strong>$4.00</strong><span>Potato, poblano, crema <em>Vegetarian</em></span></div><div class="dish"><b>Baja fish</b><strong>$5.50</strong><span>Cabbage, lime, chipotle</span></div></section>
+<section id="bowls"><h2>Bowls</h2><div class="dish"><b>Pollo bowl</b><strong>$12.00</strong><span>Chicken, rice, black beans</span></div><div class="dish" data-veg><b>Nopal bowl</b><strong>$11.00</strong><span>Cactus, corn, avocado <em>Vegetarian</em></span></div><div class="dish"><b>Barbacoa bowl</b><strong>$13.50</strong><span>Slow beef, rice, pickled onion</span></div></section>
+<section id="sides"><h2>Sides</h2><div class="dish" data-veg><b>Elote</b><strong>$5.00</strong><span>Corn, cotija, chile <em>Vegetarian</em></span></div><div class="dish" data-veg><b>Chips and guacamole</b><strong>$7.50</strong><span>Made to order <em>Vegetarian</em></span></div><div class="dish"><b>Charro beans</b><strong>$4.00</strong><span>Pinto beans, bacon</span></div></section>
+<section id="drinks"><h2>Drinks</h2><div class="dish" data-veg><b>Agua de jamaica</b><strong>$3.50</strong><span>Hibiscus, lightly sweet</span></div><div class="dish" data-veg><b>Horchata</b><strong>$3.50</strong><span>Rice, cinnamon</span></div></section></main>
+<footer>This is a sample made to show an idea. It is not Casa Marisol's website.</footer>
+<a class="call" href="tel:+15555550142">Call to order, (555) 555-0142</a>
+<script>document.getElementById("veg").onclick=e=>{const b=e.currentTarget,on=document.querySelector("main").classList.toggle("veg");b.setAttribute("aria-pressed",on)}</script>
 </body></html>

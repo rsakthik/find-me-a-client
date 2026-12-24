@@ -55,6 +55,7 @@ checks.json         made by the gate
 - Add `<meta name="robots" content="noindex">`.
 - Use their words, dishes, services and prices. Do not invent any. Leave out their photos and logo.
 - No forms that ask for passwords or card numbers. No tracking.
+- Make it look designed for this business. See [design.md](design.md).
 - Text at 15 pixels or more, buttons at least 44 pixels tall.
 
 ## The message
