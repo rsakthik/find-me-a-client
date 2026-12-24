@@ -1,4 +1,6 @@
+import argparse
 import functools
+import importlib.util
 import http.server
 import json
 import os
@@ -6,6 +8,7 @@ import shutil
 import sys
 import tempfile
 import threading
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -13,6 +16,10 @@ from unittest import mock
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "skills/find-me-a-client/scripts"))
 from fmc import browser, card, clients, gate, net, osm, site  # noqa: E402
+
+spec = importlib.util.spec_from_file_location("fmc_cli", ROOT / "skills/find-me-a-client/scripts/fmc.py")
+fmc_cli = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(fmc_cli)
 
 EXAMPLE = ROOT / "examples/casa-marisol"
 FILLER = "<p>" + "Fresh bread baked every morning in our own oven. " * 8 + "</p>"
@@ -54,6 +61,26 @@ class Safety(unittest.TestCase):
             for url in ("http://127.0.0.1/", "http://169.254.169.254/latest", "http://[::1]/", "http://10.0.0.1/", "file:///etc/passwd", "ftp://a.test/"):
                 with self.assertRaises(net.FetchError, msg=url):
                     net.check_url(url)
+
+
+    def test_same_site(self):
+        for a, b, same in [("http://a.com", "https://www.a.com/x", True), ("http://a.com", "http://b.com", False),
+                           ("http://a.co.uk", "http://b.co.uk", False), ("http://shop.a.co.uk", "http://a.co.uk", True),
+                           ("http://127.0.0.1", "http://10.0.0.1", False), ("http://a.com", "http://a.com.evil.net", False)]:
+            self.assertEqual(net.same_site(a, b), same, (a, b))
+
+    def test_odd_redirects(self):
+        self.assertTrue(site.odd_redirects([("/contact", "https://xyz.test/slot-gacor")]))
+        self.assertTrue(site.odd_redirects([("/contact", "https://xyz.test/"), ("/reviews", "https://xyz.test/")]))
+        for fine in ("https://booksy.com/a", "https://www.facebook.com/a", "https://partner.test/"):
+            self.assertEqual(site.odd_redirects([("/book", fine)]), "", fine)
+
+    def test_spam_words(self):
+        def look(text):
+            return site.looks_hacked(text, site.read_page(text, "https://a.test/")[1])
+        self.assertTrue(look("<div style='display:none'>slot gacor hari ini, togel online</div>"))
+        for fine in ("Our bar has slot machines and poker night", "The pharmacy stocks Viagra", "Alphabet cakes, best bets for lunch"):
+            self.assertEqual(look(fine), "", fine)
 
 
 class Finder(unittest.TestCase):
@@ -145,6 +172,90 @@ def has_browser():
 class Quiet(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *_):
         pass
+
+
+class Trap(Quiet):
+    """A bakery site on 127.0.0.1 whose links lead to "localhost", standing in for a gambling site."""
+    trapped: list = []
+
+    def do_GET(self):
+        port = self.server.server_port
+        if self.headers["Host"].startswith("localhost"):
+            Trap.trapped.append(self.path)
+            return self.page("caught")
+        bad = f"http://localhost:{port}/slot-gacor"
+        if self.path in ("/contact", "/reviews"):
+            self.send_response(302)
+            self.send_header("Location", bad)
+            return self.end_headers()
+        if self.path == "/slow":
+            time.sleep(20)
+        if self.path == "/script":
+            return self.page(FILLER + f"<script>setTimeout(() => location.href = '{bad}', 100)</script>")
+        if self.path == "/download":
+            return self.page(FILLER + "<script>const a = document.createElement('a'); a.href = 'data:application/octet-stream,x'; "
+                             "a.download = 'fmc-trap.exe'; document.body.append(a); a.click()</script>")
+        if self.path == "/hacked":
+            return self.page(FILLER + '<a href="/contact">Contact</a><a href="/reviews">Reviews</a>')
+        return self.page(FILLER + "© 2015")
+
+    def page(self, body):
+        self.send_response(200)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.end_headers()
+        self.wfile.write(("<title>Bakery</title>" + body).encode())
+
+
+@unittest.skipUnless(has_browser(), "needs Chrome or Edge")
+class Traps(unittest.TestCase):
+    def setUp(self):
+        Trap.trapped = []
+        server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Trap)
+        server.daemon_threads = True
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.socket.close)
+        self.addCleanup(server.shutdown)
+        env = mock.patch.dict(os.environ, {"FMC_ALLOW_PRIVATE": "1"})
+        env.start()
+        self.addCleanup(env.stop)
+        self.url = f"http://127.0.0.1:{server.server_port}"
+
+    def test_hacked_links_are_spotted_and_not_opened(self):
+        res = site.check(self.url + "/hacked", net.Fetcher())
+        self.assertIn("localhost", res["danger"])
+        self.assertEqual((res["problems"], Trap.trapped), ([], []))
+
+    def test_browser_is_never_moved_to_another_site(self):
+        with browser.Phone() as p:
+            for path in ("/script", "/contact"):
+                with self.subTest(path), self.assertRaises(browser.SentAway):
+                    p.open(self.url + path)
+            self.assertEqual(Trap.trapped, [])
+            p.open(self.url + "/fine")  # still works afterwards
+
+    def test_downloads_are_not_saved(self):
+        with browser.Phone() as p:
+            p.open(self.url + "/download")
+            p.wait(1)
+            saved = [f for d in (p.dir, Path.cwd(), Path.home() / "Downloads") if Path(d).is_dir() for f in Path(d).glob("fmc-trap*")]
+            self.assertEqual(saved, [])
+
+    def test_find_is_quick_and_keeps_hacked_sites_off_the_shortlist(self):
+        paths = ["/a", "/b", "/hacked", "/script", "/slow", "/slow"]
+        rows = [{"id": f"n/{i}", "name": f"Shop {i}", "website": self.url + p, "phone": ""} for i, p in enumerate(paths)]
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(osm, "find", return_value=(rows, {"place": "Here"})) as on_map, \
+                mock.patch.object(fmc_cli, "show") as show:
+            args = ["--book", f"{d}/clients.json", "find", "Here", "--seconds", "20"]
+            start = time.monotonic()
+            self.assertEqual(fmc_cli.main(args), 0)
+            self.assertLess(time.monotonic() - start, 30)
+            out = show.call_args[0][0]
+            self.assertEqual({r["name"] for r in out["shortlist"]}, {"Shop 0", "Shop 1"})
+            self.assertEqual({r["name"] for r in out["may_be_hacked"]}, {"Shop 2", "Shop 3"})
+            self.assertTrue(all(Path(r["picture"]).exists() for r in out["shortlist"]))
+            self.assertEqual(Trap.trapped, [])
+            self.assertEqual(fmc_cli.businesses(argparse.Namespace(place="Here", country="", type="restaurant", km=4.0, book=f"{d}/clients.json"), None)[1], {"place": "Here"})
+            on_map.assert_called_once()  # the second time came from the kept copy
 
 
 @unittest.skipUnless(has_browser(), "needs Chrome or Edge")

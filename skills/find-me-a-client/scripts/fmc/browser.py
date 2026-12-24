@@ -18,7 +18,7 @@ import urllib.request
 from pathlib import Path
 from urllib.parse import urlparse
 
-from .net import check_url
+from .net import FetchError, check_url, same_site
 
 WIDTH, HEIGHT = 390, 844
 PHONE_UA = ("Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) "
@@ -52,6 +52,10 @@ HIDE = """((name) => {
 
 class BrowserError(Exception):
     pass
+
+
+class SentAway(BrowserError):
+    """The page tried to send the phone to a different website. We stopped it."""
 
 
 def find_browser() -> str:
@@ -138,7 +142,7 @@ class Phone:
     def __enter__(self):
         self.dir = tempfile.mkdtemp(prefix="fmc-")  # a clean profile: none of your logins or cookies
         args = [find_browser(), "--headless=new", f"--user-data-dir={self.dir}", "--remote-debugging-port=0", "--no-first-run",
-                "--no-default-browser-check", "--disable-extensions", "--disable-sync", "--mute-audio", "--hide-scrollbars", "about:blank"]
+                "--no-default-browser-check", "--disable-extensions", "--incognito", "--disable-sync", "--mute-audio", "--hide-scrollbars", "about:blank"]
         if sys.platform.startswith("linux") and os.geteuid() == 0:
             args.insert(1, "--no-sandbox")  # Chrome will not start as root without it (containers)
         self.proc = subprocess.Popen(args, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -157,8 +161,12 @@ class Phone:
                 if time.monotonic() > end:
                     raise BrowserError("the browser opened no page")
             self.ws, self.n, self.events = _Socket(page["webSocketDebuggerUrl"]), 0, []
+            self.home, self.away, self.frame = "", "", page["id"]
             self.call("Page.enable")
             self.call("Runtime.enable")
+            # Nothing a page offers is saved, and no page can move us to another website
+            self.call("Browser.setDownloadBehavior", behavior="deny")
+            self.call("Fetch.enable", patterns=[{"urlPattern": "*", "resourceType": "Document"}])
             self.size(WIDTH, HEIGHT)
         except BaseException:
             self.__exit__()
@@ -182,13 +190,49 @@ class Phone:
         if mobile:
             self.call("Emulation.setUserAgentOverride", userAgent=PHONE_UA)  # some sites send phones a different page
 
-    def call(self, method: str, **params):
+    def _send(self, method: str, **params) -> int:
         self.n += 1
-        self.ws.s.settimeout(30)
         self.ws.send(json.dumps({"id": self.n, "method": method, "params": params}))
+        return self.n
+
+    def _read(self) -> dict:
+        m = json.loads(self.ws.recv())
+        if m.get("method") == "Fetch.requestPaused":
+            p = m["params"]
+            if self._may_open(p["request"]["url"], p["frameId"] == self.frame):
+                self._send("Fetch.continueRequest", requestId=p["requestId"])
+            else:
+                self._send("Fetch.failRequest", requestId=p["requestId"], errorReason="Aborted")
+        return m
+
+    def _may_open(self, url: str, main: bool) -> bool:
+        if not url.startswith(("http:", "https:")):
+            return True
+        if main and not same_site(self.home, url):
+            self.away = self.away or url
+            return False
+        try:
+            check_url(url)
+            return True
+        except FetchError:
+            return False
+
+    def wait(self, seconds: float):
+        """Lets the page work for a while, still watching where it tries to go."""
+        end = time.monotonic() + seconds
+        while (left := end - time.monotonic()) > 0:
+            self.ws.s.settimeout(left)
+            try:
+                self.events.append(self._read())
+            except TimeoutError:
+                return
+
+    def call(self, method: str, **params):
+        self.ws.s.settimeout(30)
+        mine = self._send(method, **params)
         while True:
-            m = json.loads(self.ws.recv())
-            if m.get("id") == self.n:
+            m = self._read()
+            if m.get("id") == mine:
                 if "error" in m:
                     raise BrowserError(f"{method}: {m['error'].get('message')}")
                 return m["result"]
@@ -200,32 +244,34 @@ class Phone:
             raise BrowserError("the page could not be measured")
         return r["result"].get("value")
 
-    def open(self, url: str, settle: float = 1.0) -> dict:
+    def open(self, url: str, settle: float = 1.0, patience: float = 20) -> dict:
         if not url.startswith("file:"):
             check_url(url)
-        self.events = []
+        self.events, self.home, self.away = [], url, ""
         r = self.call("Page.navigate", url=url)
+        self._stop_if_away()
         if r.get("errorText"):
             raise BrowserError(f"{url[:120]}: {r['errorText']}")
-        end = time.monotonic() + 20
+        end = time.monotonic() + patience
         while time.monotonic() < end and not any(e.get("method") == "Page.loadEventFired" for e in self.events):
-            self.ws.s.settimeout(max(0.1, end - time.monotonic()))
-            try:
-                self.events.append(json.loads(self.ws.recv()))
-            except TimeoutError:
-                break
+            self.wait(0.1)
         pdf = self.run("document.contentType") == "application/pdf"
         if pdf:  # the PDF viewer draws at half size on a sharp screen, which would make the "before" look worse than it is
             self.size(WIDTH, HEIGHT, sharp=1)
             if "#" not in url:  # a phone shows the page alone, fitted to the width, with no side panel
                 self.call("Page.navigate", url="about:blank")  # otherwise only the "#" part changes and nothing reloads
-                time.sleep(0.3)
+                self.wait(0.3)
                 return self.open(url + "#toolbar=0&navpanes=0&view=FitH", settle)
-        time.sleep(max(settle, 2) if pdf else settle)
+        self.wait(max(settle, 2) if pdf else settle)
+        self._stop_if_away()
         m = self.run(MEASURE)
         m["errors"] = [e["params"]["exceptionDetails"].get("exception", {}).get("description", "script error").split("\n")[0]
                        for e in self.events if e.get("method") == "Runtime.exceptionThrown"]
         return m
+
+    def _stop_if_away(self):
+        if self.away:
+            raise SentAway(f"The page tried to send a phone to a different website, {urlparse(self.away).hostname}. It was stopped.")
 
     def shot(self, path, hide: str = "", y: int = 0):
         if hide:

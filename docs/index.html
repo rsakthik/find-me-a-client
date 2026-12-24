@@ -35,12 +35,12 @@ nav{display:flex;flex-wrap:wrap;gap:4px 24px;align-items:center;margin-bottom:cl
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 </style></head><body>
 <header class="band pink hero"><div class="in"><nav><b>find-me-a-client</b><a href="#examples">Examples</a><a href="#install">Install</a><a href="https://github.com/rsakthik/find-me-a-client">GitHub</a></nav>
-<div><section><h1>Show up with the fix already made</h1><p>Tell Claude where you are and what you do. It finds a local business with a website problem, builds a working sample of the fix, and writes the offer. You send it.</p><p>Free and open source, for freelancers who build websites.</p><div class="acts"><a class="btn" href="#install">Install it</a><a class="btn alt" href="#examples">See examples</a></div></section>
+<div><section><h1>Show up with the fix already made</h1><p>Tell Claude where you are and what you do. It finds local businesses with a website problem. Pick one, and it builds a working sample of the fix and writes the offer. You send it.</p><p>Free and open source, for freelancers who build websites.</p><div class="acts"><a class="btn" href="#install">Install it</a><a class="btn alt" href="#examples">See examples</a></div></section>
 <div class="cmp" id="cmp"><label for="slide"><span>Before</span><span>After</span></label><input id="slide" type="range" min="0" max="100" value="50" aria-label="Slide to compare before and after"><div class="scr"><img src="examples/casa-marisol/before.png" alt="Before: a restaurant website with a menu too small to read on a phone"><img class="aft" src="examples/casa-marisol/after.png" alt="After: the same menu in large text, with a button to call"><i></i></div></div></div></div></header>
 <main>
-<section class="band"><div class="in"><h2>One question, then one good offer</h2><ol class="steps">
+<section class="band"><div class="in"><h2>One question, three businesses, one good offer</h2><ol class="steps">
 <li><h3>You answer once</h3><p>A zip code, the kind of business, how far to look, and your usual price. All in one line.</p></li>
-<li><h3>It finds a business</h3><p>It checks local websites on a phone-sized screen and picks a problem you can see in two seconds.</p></li>
+<li><h3>You pick from three</h3><p>It checks local websites, skips any that look hacked, and shows three with a problem you can fix.</p></li>
 <li><h3>It makes the fix</h3><p>A working sample with the business’s own words and prices, plus a before-and-after picture.</p></li>
 <li><h3>You send it</h3><p>You get a price and a short message to review. The tool never sends anything.</p></li></ol>
 <div class="chat"><p class="you">Find me a client</p><p>A few quick things, and you can answer in one line. Where: a zip code or town? What kind of business? How far? And your name, what you do, and your usual price?</p><p class="you">78704, restaurants, nearby. I’m Sam, I build websites, $450.</p><p>Looking within 5 km of 78704, Austin, Texas…</p></div></div></section>
@@ -53,6 +53,8 @@ nav{display:flex;flex-wrap:wrap;gap:4px 24px;align-items:center;margin-bottom:cl
 <details><summary>Does it cost anything?</summary><p>The tool is free. You need Claude Code, which has its own plans and prices.</p></details>
 <details><summary>Will it get me paid work?</summary><p>Nobody can promise that. It helps you make a better first impression than “Do you need a website?”</p></details>
 <details><summary>Can I message a hundred businesses at once?</summary><p>No, on purpose. It prepares one offer at a time, and you send it yourself. Follow the rules for business email where you and the business are.</p></details>
+<details><summary>What if a business’s website has been hacked?</summary><p>The tool looks for gambling and drug spam and links that lead somewhere odd, and keeps those businesses off your list. It never follows a site to a different site, and it blocks downloads. It can’t catch everything, so keep your antivirus on.</p></details>
+<details><summary>How long does it take?</summary><p>It aims to show three businesses in about a minute, unless the map is busy. The sample and message for the one you pick take a few more minutes.</p></details>
 <details><summary>Where do the businesses come from?</summary><p>OpenStreetMap, a free public map. It covers most of the world, but it can be out of date, so open the business’s site yourself before you write.</p></details>
 <details><summary>What does it keep?</summary><p>Your answers and offers stay in a folder on your computer. The place you search for goes to OpenStreetMap’s servers, and Claude sees what it reads, as usual.</p></details>
 <details><summary>The map is busy. What now?</summary><p>The free map servers are sometimes full. Wait a minute and ask again, or give it a website to work on.</p></details></div></section></main>

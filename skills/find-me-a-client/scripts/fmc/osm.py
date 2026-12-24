@@ -5,8 +5,11 @@ Adapted from LeadHound (MIT, Copyright (c) 2026 kalidatuna). See THIRD_PARTY_NOT
 from __future__ import annotations
 
 import math
+import queue
 import random
 import re
+import threading
+import time
 from urllib.parse import urlencode
 
 from .net import FetchError
@@ -14,6 +17,8 @@ from .net import FetchError
 NOMINATIM = "https://nominatim.openstreetmap.org/search?"
 OVERPASS_SERVERS = ("https://overpass-api.de/api/interpreter", "https://overpass.private.coffee/api/interpreter",
                     "https://overpass.kumi.systems/api/interpreter")
+RETRY_WAIT = 4
+HEAD_START = 6  # seconds before the next map server is asked too
 
 CATEGORY_TAGS = {
     # food and drink
@@ -146,15 +151,31 @@ def find(fetcher, place: str, category: str, radius: int, country: str = "") -> 
     return found, {"place": g["name"], "radius_km": radius / 1000}
 
 
-def search(fetcher, g: dict, category: str, radius: int) -> list[dict]:
+def search(fetcher, g: dict, category: str, radius: int, patience: float = 40) -> list[dict]:
+    """The main map server is often busy, so a slow answer brings in the next server instead of being waited out."""
     body = urlencode({"data": build_query(category, g["lat"], g["lon"], radius)}).encode()
-    errors = []
-    for url in OVERPASS_SERVERS:  # the main server is often busy: try the next
+    answers: queue.Queue = queue.Queue()
+
+    def ask(url):
         try:
             r = fetcher.request(url, method="POST", data=body, timeout=25)
-            if r.status < 400:
-                return parse(r.json(), g)
-            errors.append(f"HTTP {r.status}")
-        except (FetchError, ValueError) as e:
-            errors.append(str(e)[-80:])
-    raise FetchError("the map servers are busy, try again in a minute (" + "; ".join(errors) + ")")
+            answers.put(parse(r.json(), g) if r.status < 400 else f"HTTP {r.status}")
+        except Exception as e:  # whatever went wrong, the next server gets its turn
+            answers.put(str(e)[-80:])
+
+    errors, waiting, servers, end = [], 0, list(OVERPASS_SERVERS) * 2, time.monotonic() + patience
+    while (servers or waiting) and time.monotonic() < end:
+        if servers:
+            if len(servers) == len(OVERPASS_SERVERS):  # each has been asked once, so give them a moment
+                time.sleep(RETRY_WAIT)
+            threading.Thread(target=ask, args=(servers.pop(0),), daemon=True).start()
+            waiting += 1
+        try:
+            got = answers.get(timeout=max(0.1, min(HEAD_START if servers else patience, end - time.monotonic())))
+        except queue.Empty:
+            continue
+        waiting -= 1
+        if isinstance(got, list):
+            return got
+        errors.append(got)
+    raise FetchError("the map servers are busy, try again in a minute (" + ("; ".join(errors) or "no answer") + ")")

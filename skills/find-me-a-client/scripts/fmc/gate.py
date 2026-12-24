@@ -9,7 +9,7 @@ import re
 from pathlib import Path
 
 from . import site
-from .browser import Phone, phone_problems
+from .browser import BrowserError, Phone, phone_problems
 from .net import Fetcher
 
 NEEDED = ("business", "problem", "claim", "price", "currency", "days", "included", "sample")
@@ -73,16 +73,21 @@ def still_there(offer: dict, phone: Phone, fetcher) -> list[str]:
             "Say in \"confirmed\" how you checked that there is no website, for example where you searched."]
     if not offer.get("url"):
         return ["The offer has no \"url\", so the problem cannot be checked again."]
+    first = site.check(offer["url"], fetcher)
+    if first["danger"]:
+        return ["This site may have been hacked, so do not build an offer on it. " + first["danger"]]
     if code.startswith("phone_"):
-        m = phone.open(offer["url"])
+        try:
+            m = phone.open(offer["url"])
+        except BrowserError as e:
+            return [str(e)]
         if m["status"] in site.BLOCKED:
             return [f"The site refused the second check (HTTP {m['status']}), so the problem is not confirmed."]
         found = phone_problems(m)
     elif code in site.WEIGHT:
-        res = site.check(offer["url"], fetcher)
-        if res["unclear"]:
-            return [res["unclear"]]
-        found = res["problems"]
+        if first["unclear"]:
+            return [first["unclear"]]
+        found = first["problems"]
     else:
         return [f"Unknown problem \"{code}\"."]
     return [] if code in {f["code"] for f in found} else ["The problem did not show up when the site was checked again."]

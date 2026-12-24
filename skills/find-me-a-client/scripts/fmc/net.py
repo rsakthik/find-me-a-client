@@ -31,6 +31,10 @@ class CertificateError(FetchError):
     pass
 
 
+class TooSlow(FetchError):
+    """No answer in time. That does not prove that the site is down."""
+
+
 class BlockedHere(FetchError):
     """Our own network refused the address, so it says nothing about the website."""
 
@@ -46,6 +50,18 @@ def is_public_host(host: str) -> bool:
     return all(ipaddress.ip_address(i[4][0].split("%")[0]).is_global for i in infos)
 
 
+def same_site(a: str, b: str) -> bool:
+    """shop.example.com and example.com are one site. example.com and other.com are not."""
+    def root(url):
+        host = (urlparse(url).hostname or "").lower().rstrip(".")
+        parts = host.split(".")
+        if ":" in host or parts[-1].isdigit():  # an IP address
+            return host
+        keep = 3 if len(parts) > 2 and len(parts[-1]) == 2 and parts[-2] in ("co", "com", "org", "net", "gov", "ac", "edu") else 2
+        return ".".join(parts[-keep:])
+    return root(a) == root(b)
+
+
 def check_url(url: str) -> None:
     u = urlparse(url)
     if u.scheme.lower() not in ("http", "https") or not u.hostname:
@@ -54,8 +70,16 @@ def check_url(url: str) -> None:
         raise FetchError(f"{u.hostname}: private network address refused")
 
 
+class _Away(Exception):
+    pass
+
+
 class _Redirects(urllib.request.HTTPRedirectHandler):
+    """Never follows a site to a different site. Hacked pages send people to places we do not want to open."""
+
     def redirect_request(self, req, fp, code, msg, headers, newurl):
+        if not same_site(req.full_url, newurl):
+            raise _Away(newurl)
         check_url(newurl)
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
@@ -69,6 +93,7 @@ class Response:
     url: str
     headers: dict
     body: bytes
+    moved_to: str = ""  # a different site this address wanted to send us to. Not opened
 
     def text(self) -> str:
         ctype = self.headers.get("content-type", "")
@@ -83,7 +108,7 @@ class Response:
 
 
 class Fetcher:
-    def __init__(self, wait: float = 0.5, timeout: float = 15):
+    def __init__(self, wait: float = 0.3, timeout: float = 15):
         self.wait, self.timeout = wait, timeout
         self._next: dict[str, float] = {}
         self._lock = threading.Lock()
@@ -104,10 +129,14 @@ class Fetcher:
         try:
             with _opener.open(req, timeout=timeout or self.timeout) as r:
                 return Response(r.status, r.geturl(), {k.lower(): v for k, v in r.headers.items()}, r.read(MAX_BYTES))
+        except _Away as e:
+            return Response(302, url, {}, b"", moved_to=str(e))
         except urllib.error.HTTPError as e:
             return Response(e.code, e.geturl() or url, {k.lower(): v for k, v in (e.headers or {}).items()}, b"")
         except (OSError, ValueError, urllib.error.URLError) as e:
             reason = getattr(e, "reason", e)
+            if isinstance(reason, TimeoutError):
+                raise TooSlow(f"{url[:120]}: no answer in time") from e
             kind = (CertificateError if isinstance(reason, ssl.SSLCertVerificationError)
                     else BlockedHere if "Tunnel connection failed" in str(reason) else FetchError)
             raise kind(f"{url[:120]}: {reason}") from e

@@ -3,12 +3,17 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
+import queue
+import random
 import sys
-from concurrent.futures import ThreadPoolExecutor
+import threading
+import time
+from pathlib import Path
 
 from fmc import card, clients, gate, osm, site
-from fmc.browser import BrowserError, Phone, phone_problems
+from fmc.browser import BrowserError, Phone, SentAway, phone_problems
 from fmc.net import FetchError, Fetcher
 
 BOOK = "find-me-a-client/clients.json"
@@ -18,28 +23,96 @@ def show(x) -> None:
     print(json.dumps(x, indent=2, ensure_ascii=False))
 
 
-def cmd_find(a):
-    known = {r["id"] for r in clients.load(a.book)}
-    fetcher = Fetcher()
+def businesses(a, fetcher) -> tuple[list[dict], dict]:
+    """From the map, or from the copy kept for a week, so a second search in the same area starts at once."""
+    key = hashlib.sha256(f"{a.place}|{a.country}|{a.type}|{a.km:g}".lower().encode()).hexdigest()[:16]
+    kept = Path(a.book).parent / ".cache" / f"{key}.json"
+    if kept.exists() and time.time() - kept.stat().st_mtime < 7 * 86400:
+        rows, where = json.loads(kept.read_text(encoding="utf-8"))
+        random.shuffle(rows)
+        return rows, where
     rows, where = osm.find(fetcher, a.place, a.type, int(a.km * 1000), a.country)
+    kept.parent.mkdir(parents=True, exist_ok=True)
+    kept.write_text(json.dumps([rows, where], ensure_ascii=False), encoding="utf-8")
+    return rows, where
+
+
+def check_many(rows: list[dict], fetcher, end: float) -> list[dict]:
+    """Checks many websites at once. Stops at the time limit, or when there are plenty of good ones."""
+    todo, done = queue.Queue(), queue.Queue()
+    for r in rows:
+        todo.put(r)
+
+    def work():
+        while time.monotonic() < end:
+            try:
+                r = todo.get_nowait()
+            except queue.Empty:
+                return
+            try:
+                res = site.check(r["website"], fetcher, links=5)
+            except Exception as e:  # one odd page must not stop the search
+                res = {"problems": [], "danger": "", "unclear": f"Could not be checked: {e}"[:200]}
+            done.put({**r, "problems": res["problems"], "danger": res["danger"], "unclear": res["unclear"], "score": site.score(res),
+                      "website": res.get("final_url", r["website"])})
+
+    for _ in range(min(12, len(rows))):
+        threading.Thread(target=work, daemon=True).start()
+    out = []
+    while len(out) < len(rows) and time.monotonic() < end and sum(r["score"] >= 5 for r in out) < 8:
+        try:
+            out.append(done.get(timeout=max(0.05, end - time.monotonic())))
+        except queue.Empty:
+            break
+    return out
+
+
+def cmd_find(a):
+    start = time.monotonic()
+    known = {r["id"] for r in clients.load(a.book)}
+    fetcher = Fetcher(timeout=8)
+    rows, where = businesses(a, fetcher)
     rows = [r for r in rows if r["id"] not in known]
-    with_site = [r for r in rows if r["website"]][:a.check]
-    with ThreadPoolExecutor(6) as pool:
-        for r, res in zip(with_site, pool.map(lambda r: site.check(r["website"], fetcher), with_site)):
-            r["problems"], r["unclear"], r["score"] = res["problems"], res["unclear"], site.score(res)
-    if len(with_site) > 2 and all(r["unclear"] or r["problems"][:1] and r["problems"][0]["code"] == "down" for r in with_site):
-        raise FetchError(f"none of {len(with_site)} websites could be opened, so the trouble is probably this internet connection")
-    ranked = sorted((r for r in with_site if r["problems"]), key=lambda r: -r["score"])
-    show({"searched": where, "businesses": len(rows), "checked": len(with_site), "best": ranked[:a.limit],
+    end = max(start + a.seconds - 15, time.monotonic() + 10)  # keep some time for the pictures
+    checked = check_many([r for r in rows if r["website"]][:a.check], fetcher, end)
+    if len(checked) > 2 and all(r["unclear"] or r["problems"][:1] and r["problems"][0]["code"] == "down" for r in checked):
+        raise FetchError(f"none of {len(checked)} websites could be opened, so the trouble is probably this internet connection")
+    unsafe = [r for r in checked if r["danger"]]
+    ranked = sorted((r for r in checked if r["problems"] and not r["danger"]), key=lambda r: -r["score"])
+    best, folder = [], Path(a.book).parent / "shortlist"
+    if ranked:
+        with Phone() as phone:
+            for r in ranked[:a.limit * 2]:
+                if len(best) == a.limit or best and time.monotonic() - start > a.seconds:
+                    break
+                try:
+                    if not {"down", "certificate"} & {p["code"] for p in r["problems"]}:
+                        m = phone.open(r["website"], patience=8)
+                        r["problems"] += phone_problems(m)
+                        r["picture"] = str(folder / f"{len(best) + 1}.png")
+                        phone.shot(r["picture"])
+                except SentAway as e:
+                    unsafe.append({**r, "danger": str(e)})
+                    continue
+                except BrowserError as e:
+                    r["unclear"] = str(e)
+                best.append(r)
+    show({"searched": where, "businesses": len(rows), "checked": len(checked), "seconds": round(time.monotonic() - start),
+          "shortlist": best,
+          "may_be_hacked": [{"name": r["name"], "phone": r["phone"], "why": r["danger"]} for r in unsafe],
           "no_website_listed": [r for r in rows if not r["website"]][:a.limit],
-          "note": "The map can be out of date. Open a site, or search for one, before you say anything about it."})
+          "note": "Never open or link to a site under may_be_hacked. The map can be out of date, so confirm before you say a business has no website."})
 
 
 def cmd_check(a):
     res = site.check(a.url, Fetcher())
-    if not a.quick and not res["unclear"].startswith("This network") and not any(p["code"] in ("down", "certificate") for p in res["problems"]):
+    if not a.quick and not res["danger"] and not res["unclear"].startswith("This network") and not any(p["code"] in ("down", "certificate") for p in res["problems"]):
         with Phone() as phone:
-            m = phone.open(res["final_url"])
+            try:
+                m = phone.open(res["final_url"])
+            except SentAway as e:
+                res["danger"], res["problems"] = str(e), []
+                return show(res)
             if m["status"] in site.BLOCKED:
                 res["unclear"] = f"The site refused the phone check (HTTP {m['status']}). Look at it yourself."
             else:
@@ -51,6 +124,10 @@ def cmd_check(a):
 
 
 def cmd_shoot(a):
+    if a.url.startswith("http"):
+        res = site.check(a.url, Fetcher(), links=3)
+        if res["danger"]:
+            raise BrowserError("This site may have been hacked, so it was not opened. " + res["danger"])
     with Phone() as phone:
         m = phone.open(a.url)
         phone.shot(a.out, hide=a.hide, y=a.scroll)
@@ -97,8 +174,9 @@ def main(argv=None) -> int:
     s.add_argument("--country", default="", help="two-letter country code, such as US or IN. Use it with a postal code")
     s.add_argument("--type", default="restaurant", help="restaurant, dentist, plumber... or a map tag such as shop=bicycle")
     s.add_argument("--km", type=float, default=4, help="how far to look from the centre, in kilometres")
-    s.add_argument("--check", type=int, default=20, help="how many websites to check")
-    s.add_argument("--limit", type=int, default=5)
+    s.add_argument("--check", type=int, default=30, help="how many websites to check at most")
+    s.add_argument("--limit", type=int, default=3, help="how many to put on the shortlist")
+    s.add_argument("--seconds", type=int, default=60, help="aim to finish within this time")
     s = add("check", cmd_check, "check one website, on a phone too")
     s.add_argument("url")
     s.add_argument("--quick", action="store_true", help="skip the phone check")

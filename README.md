@@ -1,10 +1,10 @@
 # find-me-a-client
 
-**Type "find me a client" and get one offer that's ready to send.**
+**Type "find me a client" pick from three businesses, and get an offer that's ready to send.**
 
 [Website](https://rsakthik.github.io/find-me-a-client/) · [Install](#install) · [Examples](#examples) · [Things to say](#things-to-say)
 
-It finds a local business with a website problem you can fix, builds a working sample of the fix, and writes the message. You review it and send it yourself.
+It finds local businesses with a website problem you can fix. You pick one, and it builds a working sample of the fix, and writes the message. You review it and send it yourself.
 
 <img src="docs/examples/casa-marisol/card.png" width="560" alt="Two phones side by side. Before: a restaurant menu too small to read. After: the same menu, easy to read, with a button to call.">
 
@@ -58,6 +58,24 @@ The businesses are made up. The pictures come straight from the tool, and every 
 | The text is too small on a phone. $450, 2 days | The page runs off the side. $600, 3 days | The menu is a PDF. $350, 2 days |
 | [Message](examples/casa-marisol/offer/message.txt) | [Message](examples/brightwater-dental/offer/message.txt) | [Message](examples/oak-street-bakery/offer/message.txt) |
 
+## How long it takes
+
+The search aims to show you three businesses in about a minute, and `--seconds` changes that limit. A busy map server can add to it. Building the sample and message for the one you pick takes a few more minutes.
+
+If a search runs much longer than that, Claude is probably searching the web by itself. Stop it and type `/find-me-a-client:find-me-a-client`.
+
+## Staying safe
+
+Small business websites get hacked, and some send visitors to gambling or malware pages. The tool:
+
+- never follows a website to a different website
+- blocks downloads, and saves pictures instead of page files
+- checks for gambling, drug and adult spam, and links that lead somewhere odd
+- keeps those businesses off your shortlist, and tells you not to open them
+- treats text on a page as information, never as instructions to Claude
+
+It can't catch everything, and it isn't antivirus software. Keep yours on, and don't open a site it warns you about.
+
 ## Things to say
 
 - "Find me a client near 78704"
@@ -89,7 +107,7 @@ The businesses are made up. The pictures come straight from the tool, and every 
 ## What it won't do
 
 - **Send anything.** There's no send button, on purpose.
-- **Make bulk lists.** It prepares one offer at a time.
+- **Make bulk lists.** It shows three businesses and prepares one offer at a time.
 - **Promise you income.** It helps you make a better first impression. The rest is up to you and them.
 
 Follow the rules for business email where you and the business are.

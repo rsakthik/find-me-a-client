@@ -1,6 +1,6 @@
 ---
 name: find-me-a-client
-description: Finds a local business with a website problem the user can fix, builds a working sample of the fix, and prepares a price and a message for the user to review and send. Use when a freelancer asks to find a client, get work, find leads, pitch a business, or prepare an offer for a specific website.
+description: Finds local businesses with a website problem the user can fix, safely and in about a minute, then builds a working sample of the fix with a price and a message to send. Use this instead of searching the web yourself whenever someone asks to find a client, clients, leads, prospects, freelance work or local businesses that need a website, or to pitch or prepare an offer for a business.
 license: MIT
 compatibility: Needs Python 3.10+, Chrome or Edge, and internet access.
 ---
@@ -17,6 +17,8 @@ Prepare one offer that a business would be glad to get. One good offer beats fif
 4. **Say only what you measured or saw.** No guesses about lost customers, sales or rankings. Never promise income.
 5. **Show an offer only after the gate passes.** Never edit the checks or `checks.json` to get a pass. If it cannot pass, pick another business.
 6. **Do not contact a business twice** unless it replied.
+7. **Use only the tools below to find businesses and open their websites.** Do not use web search, a fetch tool, curl or a browser for that, and do not start other agents. The tools block redirects, downloads and hacked sites. Other ways do not. The one exception is a single web search to confirm that a business has no website.
+8. **Never open, link to or save anything from a site under `may_be_hacked`** or marked with `danger`, and never build an offer on it. See "Sites that may be hacked".
 
 ## Tools
 
@@ -24,7 +26,7 @@ Everything is in `scripts/fmc.py`, next to this file. In Claude Code that is `"$
 
 | Command | What it does |
 | --- | --- |
-| `fmc.py find 78704 --country US --type restaurant --km 4` | Finds businesses near a postal code or town, and checks their websites |
+| `fmc.py find 78704 --country US --type restaurant --km 4` | In about a minute: finds businesses near a postal code or town, checks their websites, and pictures the best three |
 | `fmc.py check <url> --shot before.png` | Checks one website, on a phone too, and takes a picture |
 | `fmc.py gate <offer folder>` | Runs the checks, and saves `after.png` |
 | `fmc.py card "<headline>" before.png after.png card.png` | Makes the before-and-after picture |
@@ -56,11 +58,15 @@ When the profile is already there, ask one thing: "Same as last time, restaurant
 
 This version works best for people who build or fix websites. Say so if they do something else.
 
-**2. Find a business.** If the user gave a website, use it. Otherwise run `find`, then tell the user in one line where it looked, using `searched`, so a wrong place is caught early. If `find` says a postal code is in more than one country, ask which one. If nothing useful comes back, offer two choices: a wider area or another kind of business. Run `stats` too when there is history, and prefer the kind of problem that got replies.
+**2. Find three, fast.** If the user gave a website, use `check --shot` on it and go to step 4. Otherwise tell the user "This takes about a minute", and run `find` once. It does the searching, checking and pictures, so do no research of your own. Run `stats` first only when there is history.
 
-**3. Look for yourself.** Open the best two or three with `check --shot` and look at each picture. Choose the one where the problem is obvious in two seconds, the business looks active, and the user could finish the fix in the days they quote. Skip it if the site is marked `unclear`, or if a cookie banner or error is all the picture shows. A listing with no website is only a lead: search the web first, because the map is often out of date.
+**3. Show the shortlist straight away.** Look at the pictures, then show up to three businesses, one line each: name, how far, the problem in plain words. Say where it looked, using `searched`, so a wrong place is caught early. Put your pick first, where the problem is obvious in two seconds and the user could finish the fix in a day or two, and ask which one to prepare. If the user said to choose for them, carry on with your pick. Leave out a site marked `unclear`, or one where a cookie banner or error is all the picture shows.
 
-**4. Build the sample.** Follow [references/offer.md](references/offer.md). Fix the one problem, using the business's real words and prices. Make it work, not just look right.
+- If a postal code is in more than one country, ask which one.
+- If nothing useful comes back, offer two choices: a wider area or another kind of business. Do not keep searching on your own.
+- A listing with no website is only a lead. Confirm it with one web search before you say so.
+
+**4. Build the sample.** Follow [references/offer.md](references/offer.md). Fix the one problem, using the business's real words and prices. Make it work, not just look right. Keep it to one page and one fix, so it is ready in a few minutes.
 
 **5. Set the price.** Base it on the user's usual price and the days needed. Say how you got to it.
 
@@ -71,6 +77,15 @@ This version works best for people who build or fix websites. Say so if they do 
 **8. Show the offer.** Give the user, in this order: the before-and-after picture, the problem and its evidence, the sample, the price, the message, and where the business publishes its contact details. Then run `log <id> ready --name "..." --problem <code>`.
 
 **9. Hand over.** Remind the user to open the real site once before sending, and to follow the rules for business email where they and the business are. When they say they sent it or got a reply, run `log`.
+
+## Sites that may be hacked
+
+`find` lists these under `may_be_hacked` and has not opened the places they lead to.
+
+- Tell the user the name and the reason, and to stay off the site. Write its address as plain text, never as a link.
+- It is not a lead. The kind thing is a free heads-up by phone. Suggest these words: "I'm a web developer nearby. Some links on your website seem to lead somewhere odd. Whoever looks after it may want to check it and change the password."
+- Say "seems" or "may". Never state that the business was hacked, never use it to scare them into buying, and never name them in public.
+- If the user's antivirus shows a warning, tell them to let it remove the file and run a scan.
 
 ## Sharing the picture
 
