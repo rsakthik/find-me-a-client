@@ -28,10 +28,10 @@ claude
 > Find me a client
 ```
 
-It asks one question, and you can answer in one line:
+It asks for your zip or postal code and name, then lets you pick the kind of business, distance and price from a list. In a hurry? Say it all in one line instead:
 
 ```text
-78704, restaurants, nearby. I'm Sam, I build websites, $450.
+Find me a client near 78704, restaurants, nearby. I'm Sam, I build websites, $450.
 ```
 
 **Prefer a download?** [Get the zip file](https://github.com/rsakthik/find-me-a-client/archive/refs/heads/main.zip), unzip it, and copy `skills/find-me-a-client` into the `.claude/skills` folder in your user folder. Other AI tools that support skills may work too, but only Claude Code's plugin format has been checked.
