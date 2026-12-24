@@ -1,0 +1,108 @@
+"""Polite web client: says who it is, waits between requests to one host, never touches private addresses.
+
+Adapted from LeadHound (MIT, Copyright (c) 2026 kalidatuna). See THIRD_PARTY_NOTICES.md.
+"""
+from __future__ import annotations
+
+import ipaddress
+import json
+import os
+import socket
+import ssl
+import threading
+import time
+import urllib.error
+import urllib.request
+from dataclasses import dataclass
+from urllib.parse import urlparse
+
+from . import __version__
+
+USER_AGENT = f"find-me-a-client/{__version__}"
+MAX_BYTES = 3_000_000
+HOST_WAIT = {"nominatim.openstreetmap.org": 1.1}
+
+
+class FetchError(Exception):
+    pass
+
+
+class CertificateError(FetchError):
+    pass
+
+
+def is_public_host(host: str) -> bool:
+    """False for localhost, home networks and cloud metadata addresses. A web page must not steer us there."""
+    if os.environ.get("FMC_ALLOW_PRIVATE") == "1":  # used by the tests, which run a local website
+        return True
+    try:
+        infos = socket.getaddrinfo(host, None)
+    except (socket.gaierror, UnicodeError):
+        return True  # does not resolve here: the request itself fails or goes through a proxy
+    return all(ipaddress.ip_address(i[4][0].split("%")[0]).is_global for i in infos)
+
+
+def check_url(url: str) -> None:
+    u = urlparse(url)
+    if u.scheme.lower() not in ("http", "https") or not u.hostname:
+        raise FetchError(f"{url[:80]}: only http and https addresses can be opened")
+    if not is_public_host(u.hostname):
+        raise FetchError(f"{u.hostname}: private network address refused")
+
+
+class _Redirects(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        check_url(newurl)
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+_opener = urllib.request.build_opener(_Redirects())
+
+
+@dataclass
+class Response:
+    status: int
+    url: str
+    headers: dict
+    body: bytes
+
+    def text(self) -> str:
+        ctype = self.headers.get("content-type", "")
+        enc = ctype.split("charset=")[-1].split(";")[0].strip(' "') if "charset=" in ctype else "utf-8"
+        try:
+            return self.body.decode(enc or "utf-8", errors="replace")
+        except LookupError:
+            return self.body.decode("utf-8", errors="replace")
+
+    def json(self):
+        return json.loads(self.body.decode("utf-8", errors="replace"))
+
+
+class Fetcher:
+    def __init__(self, wait: float = 0.5, timeout: float = 15):
+        self.wait, self.timeout = wait, timeout
+        self._next: dict[str, float] = {}
+        self._lock = threading.Lock()
+
+    def _pause(self, host: str) -> None:
+        with self._lock:
+            now = time.monotonic()
+            at = max(now, self._next.get(host, 0))
+            self._next[host] = at + max(self.wait, HOST_WAIT.get(host, 0))
+        time.sleep(at - now)
+
+    def request(self, url: str, method: str = "GET", data: bytes | None = None, headers: dict | None = None,
+                timeout: float | None = None) -> Response:
+        check_url(url)
+        self._pause(urlparse(url).netloc)
+        req = urllib.request.Request(url, data=data, method=method,
+                                     headers={"User-Agent": USER_AGENT, **(headers or {})})
+        try:
+            with _opener.open(req, timeout=timeout or self.timeout) as r:
+                return Response(r.status, r.geturl(), {k.lower(): v for k, v in r.headers.items()}, r.read(MAX_BYTES))
+        except urllib.error.HTTPError as e:
+            return Response(e.code, e.geturl() or url, {k.lower(): v for k, v in (e.headers or {}).items()}, b"")
+        except (OSError, ValueError, urllib.error.URLError) as e:
+            reason = getattr(e, "reason", e)
+            kind = CertificateError if isinstance(reason, ssl.SSLCertVerificationError) else FetchError
+            raise kind(f"{url[:120]}: {reason}") from e
