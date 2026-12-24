@@ -1,6 +1,7 @@
 ---
-name: find-me-a-client
+name: fmac
 description: Finds local businesses with a website problem the user can fix, safely and in about a minute, then builds a working sample of the fix with a price and a message to send. Use this instead of searching the web yourself whenever someone asks to find a client, clients, leads, prospects, freelance work or local businesses that need a website, or to pitch or prepare an offer for a business.
+argument-hint: "[search <zip or town> | offer <website> | track | share]"
 license: MIT
 compatibility: Needs Python 3.10+, Chrome or Edge, and internet access.
 ---
@@ -32,6 +33,18 @@ Everything is in `scripts/fmc.py`, next to this file. In Claude Code that is `"$
 | `fmc.py card "<headline>" before.png after.png card.png` | Makes the before-and-after picture |
 | `fmc.py log <id> <stage>` | Remembers a business: ready, sent, replied, won, lost, skipped |
 | `fmc.py stats` | Shows which problems got replies |
+
+## What the user typed after the command
+
+| They typed | Do this |
+| --- | --- |
+| Nothing | All the steps below, from the start |
+| `search <zip or town>` | Steps 1 to 3 for that place. Carry on to step 4 when they pick a business |
+| `offer <website>` | Steps 1 and 4 to 9 for that website. With no website, offer the businesses on the last shortlist |
+| `track` | Ask which business and what happened, unless they said so. Run `log`, then `stats`, and sum up in two sentences |
+| `share` | See "Sharing the picture". With several offers, ask which one |
+
+Plain words work the same way: "find me a dentist near 60614" is a search, and "they said yes, for $450" is track. If the word is not on this list, treat the whole text as a normal request. Every rule above applies to each action.
 
 ## Steps
 
