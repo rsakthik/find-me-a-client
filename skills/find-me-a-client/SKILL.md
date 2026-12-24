@@ -66,13 +66,13 @@ This version works best for people who build or fix websites. Say so if they do 
 - If nothing useful comes back, offer two choices: a wider area or another kind of business. Do not keep searching on your own.
 - A listing with no website is only a lead. Confirm it with one web search before you say so.
 
-**4. Build the sample.** Follow [references/offer.md](references/offer.md). Fix the one problem, using the business's real words and prices. Make it work, not just look right. Keep it to one page and one fix, so it is ready in a few minutes.
+**4. Build the sample.** Follow [references/offer.md](references/offer.md) for the rules and [references/design.md](references/design.md) for the look. Read both before you write any code. Fix the one problem, using the business's real words and prices. Make it work, not just look right. Keep it to one page and one fix, so it is ready in a few minutes.
 
 **5. Set the price.** Base it on the user's usual price and the days needed. Say how you got to it.
 
 **6. Write the message.** Under 150 words, in the language of the business's site. What you saw, what you made, the price, one question. See the reference for what the gate looks for.
 
-**7. Run the gate.** Fix what fails and run it again. After three failed tries, choose another business and tell the user why.
+**7. Run the gate.** Fix what fails and run it again. Then look at `after.png` beside `before.png` and improve the weakest thing, as design.md says. After three failed tries, choose another business and tell the user why.
 
 **8. Show the offer.** Give the user, in this order: the before-and-after picture, the problem and its evidence, the sample, the price, the message, and where the business publishes its contact details. Then run `log <id> ready --name "..." --problem <code>`.
 

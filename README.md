@@ -88,7 +88,7 @@ It can't catch everything, and it isn't antivirus software. Keep yours on, and d
 ## What you get
 
 1. **The problem, with proof.** Such as "98% of the text shows below 11 pixels on a phone".
-2. **A working sample** of the fix.
+2. **A working sample** of the fix, designed around that one business.
 3. **A price** based on what you usually charge.
 4. **A short message** to send.
 5. **A before-and-after picture.**
@@ -145,4 +145,4 @@ Suggestions are welcome, and the owner reviews every change. See [CONTRIBUTING.m
 
 ## Credits
 
-The business finder and website check are adapted from [LeadHound](https://github.com/kalidatuna/leadhound) by kalidatuna. MIT license, the same as this project. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+The business finder and website check are adapted from [LeadHound](https://github.com/kalidatuna/leadhound) by kalidatuna. MIT license, the same as this project. The design guide builds on ideas from Anthropic's [frontend-design](https://github.com/anthropics/skills/tree/main/skills/frontend-design) skill. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
