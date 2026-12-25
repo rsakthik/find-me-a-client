@@ -28,6 +28,7 @@ Everything is in `scripts/fmc.py`, next to this file. In Claude Code that is `"$
 | Command | What it does |
 | --- | --- |
 | `fmc.py find 78704 --country US --type restaurant --km 4` | In about a minute: finds businesses near a postal code or town, checks their websites, and pictures the best three |
+| `fmc.py setup` | Once: downloads the free helper that reads the bigger map. See step 1 |
 | `fmc.py check <url> --shot before.png` | Checks one website, on a phone too, and takes a picture |
 | `fmc.py gate <offer folder>` | Runs the checks, and saves `after.png` |
 | `fmc.py card "<headline>" before.png after.png card.png` | Makes the before-and-after picture |
@@ -58,14 +59,16 @@ Then ask the rest together with the `AskUserQuestion` tool, so the user can choo
 
 | Question | Options |
 | --- | --- |
-| What kind of business? | Restaurants and cafes, Dentists and clinics, Home services such as plumbers, Surprise me |
+| What kind of business? | Restaurants and cafes (`food`), Dentists and clinics (`health`), Home services such as plumbers (`home_services`), Surprise me. Swap one for what suits the area, such as Cabins and lodging (`lodging`) |
 | How far should I look? | Nearby (5 km), Walking distance (2 km), The whole town (12 km) |
+| Get the bigger map? A free, one-time download of about 80 to 115 MB. It finds many more businesses and avoids busy servers | Yes (recommended), No |
 | Your usual price for a one or two day job? | Three round amounts in their currency, such as $300, $450 and $750 |
 
 The user can always type their own answer instead. Without that tool, ask the same things as a numbered list in one message.
 
 - If their first message already has some answers, skip those. "Find me a dentist near 60614" needs no question about place or kind.
-- An option can cover several kinds. Pick the one that suits the area, run `find` with it, and say which you used.
+- The word in brackets is the `--type` for that option. It searches all those kinds in one go. Do not show the word to the user.
+- "Bigger map": if yes, run `setup` before the first `find`. Save `helper` as yes or no in `profile.json` and do not ask again. Someone with a profile but no `helper` gets this one question. If `setup` fails, say so in one line and carry on, since `find` uses the smaller map without it.
 - If they gave a town but no postal code, ask: "Any zip code or neighborhood, or the whole town?" Do not ask if the town is small or they already said "whole town".
 - If they gave a website, ask only for their name and price.
 - Distances: walking is `--km 2`, nearby is `--km 5`, the whole town is `--km 12`.
@@ -83,7 +86,9 @@ This version works best for people who build or fix websites. Say so if they do 
 
 - If a postal code is in more than one country, ask which one.
 - If nothing useful comes back, offer two choices: a wider area or another kind of business. Do not keep searching on your own.
-- A listing with no website is only a lead. Confirm it with one web search before you say so.
+- `searched.source` says which map was used. If it is OpenStreetMap and the servers were busy, suggest `setup` if they said no before.
+- `listings_here` means one company with many listings, such as a cabin rental firm. The name is its web address, so take the real name from its site.
+- A listing with no website is only a lead. `only_found_on` shows a page it does have, such as Facebook. Confirm it with one web search before you say so.
 
 **4. Build the sample.** Follow [references/offer.md](references/offer.md) for the rules and [references/design.md](references/design.md) for the look. Read both before you write any code. Fix the one problem, using the business's real words and prices. Make it work, not just look right. Keep it to one page and one fix, so it is ready in a few minutes.
 

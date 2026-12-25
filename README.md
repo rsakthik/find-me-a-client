@@ -42,7 +42,7 @@ Find me a client near 78704, restaurants, nearby. I'm Sam, I build websites, $45
 | --- | --- |
 | `Marketplace file not found` | Check the spelling of `rsakthik/find-me-a-client` |
 | `No Chrome or Edge found` | Install one, or set `FMC_BROWSER` to its full path |
-| `the map servers are busy` | Wait a minute and ask again. The free map is sometimes full |
+| `the map servers are busy` | Say yes to the bigger map, or ask Claude to "set up the bigger map". It doesn't use those servers |
 | Python is not found | Install it, then close and reopen the terminal |
 | Claude doesn't use the tool | Type `/fmac` |
 
@@ -60,7 +60,7 @@ The businesses are made up. The pictures come straight from the tool, and every 
 
 ## How long it takes
 
-The search aims to show you three businesses in about a minute, and `--seconds` changes that limit. A busy map server can add to it. Building the sample and message for the one you pick takes a few more minutes.
+The search aims to show you three businesses in about a minute, and `--seconds` changes that limit. The first search takes a little longer, while the bigger map gets ready. Building the sample and message for the one you pick takes a few more minutes.
 
 If a search runs much longer than that, Claude is probably searching the web by itself. Stop it and type `/fmac`.
 
@@ -142,9 +142,16 @@ FMC_ALLOW_PRIVATE=1 python3 skills/fmac/scripts/fmc.py gate examples/casa-mariso
 
 ## Where it stands
 
-This is a first version for people who build or fix websites. Businesses come from OpenStreetMap, which is free but can be out of date, so always open the site yourself before you write.
+This is a first version for people who build or fix websites. Businesses come from one of two free maps. Both can be out of date, so always open the site yourself before you write.
 
-Your work stays in a `find-me-a-client` folder on your computer. The tool contacts OpenStreetMap's servers and the websites it checks. Your AI tool sees what it reads, as usual.
+| Map | Good to know |
+| --- | --- |
+| [Overture Maps](https://overturemaps.org/) | Bigger. Around Beech Mountain, NC, it found 58 places to stay with their own website within 5 km. Needs a one-time download of about 80 to 115 MB, which the tool offers on the first run |
+| [OpenStreetMap](https://www.openstreetmap.org/copyright) | Needs no download, but it lists fewer businesses and its free servers are often busy. Used when Overture isn't set up or doesn't answer |
+
+The download is [PyArrow](https://arrow.apache.org/docs/python/), which reads Overture's files, plus an index of the map. Both go in `.cache/find-me-a-client` in your user folder and take about 200 MB of disk space. Delete that folder to remove them.
+
+Your work stays in a `find-me-a-client` folder on your computer. The tool contacts OpenStreetMap to look up your place, the map it searches, and the websites it checks. Your AI tool sees what it reads, as usual.
 
 ## Tests
 
@@ -158,5 +165,7 @@ python3 docs/build_examples.py   # remakes the pictures on the website
 Suggestions are welcome, and the owner reviews every change. See [CONTRIBUTING.md](CONTRIBUTING.md), or [SECURITY.md](SECURITY.md) for a security problem.
 
 ## Credits
+
+Places: © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) and [Overture Maps Foundation](https://docs.overturemaps.org/attribution/).
 
 The business finder and website check are adapted from [LeadHound](https://github.com/kalidatuna/leadhound) by kalidatuna. MIT license, the same as this project. The design guide builds on ideas from Anthropic's [frontend-design](https://github.com/anthropics/skills/tree/main/skills/frontend-design) skill. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

@@ -49,10 +49,17 @@ CATEGORY_TAGS = {
     "insurance": ("office", "insurance"), "architect": ("office", "architect"), "travel_agency": ("shop", "travel_agency"),
     "it_company": ("office", "it"), "coworking": ("amenity", "coworking_space"),
     # lodging and education
-    "hotel": ("tourism", "hotel"), "guest_house": ("tourism", "guest_house"), "hostel": ("tourism", "hostel"),
+    "hotel": ("tourism", "hotel"), "motel": ("tourism", "motel"), "guest_house": ("tourism", "guest_house"),
+    "cabin": ("tourism", "chalet"), "campsite": ("tourism", "camp_site"), "hostel": ("tourism", "hostel"),
     "apartment": ("tourism", "apartment"), "kindergarten": ("amenity", "kindergarten"),
     "language_school": ("amenity", "language_school"), "music_school": ("amenity", "music_school"),
     "driving_school": ("amenity", "driving_school"), "dancing_school": ("leisure", "dance"),
+}
+GROUPS = {  # several kinds in one request
+    "lodging": ("hotel", "motel", "guest_house", "cabin", "campsite", "hostel", "apartment"),
+    "food": ("restaurant", "cafe", "bakery", "bar", "pub", "ice_cream"),
+    "health": ("dentist", "doctors", "clinic", "physiotherapist", "optician", "veterinary"),
+    "home_services": ("plumber", "electrician", "carpenter", "painter", "roofer", "hvac", "locksmith"),
 }
 TAG_PART = re.compile(r"^[a-z0-9_:.-]{1,60}$")
 
@@ -65,7 +72,7 @@ def category_tag(cat: str) -> tuple[str, str]:
             return k, v
         raise ValueError(f"bad map tag '{cat[:40]}'. Use key=value, for example shop=bicycle")
     if cat not in CATEGORY_TAGS:
-        raise ValueError(f"unknown type '{cat[:40]}'. Use one of: {', '.join(sorted(CATEGORY_TAGS))}, or key=value")
+        raise ValueError(f"unknown type '{cat[:40]}'. Use one of: {', '.join([*GROUPS, *sorted(CATEGORY_TAGS)])}, or key=value")
     return CATEGORY_TAGS[cat]
 
 
@@ -73,6 +80,15 @@ def is_postal_code(place: str) -> bool:
     """78704, 78704-1234, SW1A 1AA, K1A 0B1, 600017, 110-0001"""
     p = place.strip()
     return bool(re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9 -]{2,9}", p)) and any(c.isdigit() for c in p) and not re.search(r"[A-Za-z]{3}", p)
+
+
+def category_tags(cat: str) -> dict[str, list[str]]:
+    """The map tags for one kind or a group, by key: lodging is {"tourism": ["hotel", "motel", ...]}"""
+    tags: dict[str, list[str]] = {}
+    for one in GROUPS.get(cat.strip().lower(), (cat,)):
+        k, v = category_tag(one)
+        tags.setdefault(k, []).append(v)
+    return tags
 
 
 def geocode(fetcher, place: str, country: str = "") -> dict:
@@ -110,8 +126,10 @@ def distance_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
 
 
 def build_query(category: str, lat: float, lon: float, radius: int) -> str:
-    k, v = category_tag(category)
-    return f'[out:json][timeout:20];nwr["{k}"="{v}"]["name"](around:{int(radius)},{lat},{lon});out center tags 800;'
+    around = f"(around:{int(radius)},{lat},{lon})"
+    parts = "".join(f'nwr["{k}"~"^({"|".join(map(re.escape, v))})$"]["name"]{around};' if len(v) > 1
+                    else f'nwr["{k}"="{v[0]}"]["name"]{around};' for k, v in category_tags(category).items())
+    return f"[out:json][timeout:20];({parts});out center tags 800;"
 
 
 def parse(data: dict, near: dict | None = None) -> list[dict]:
@@ -135,9 +153,10 @@ def parse(data: dict, near: dict | None = None) -> list[dict]:
     return out
 
 
-def find(fetcher, place: str, category: str, radius: int, country: str = "") -> tuple[list[dict], dict]:
+def find(fetcher, place: str, category: str, radius: int, country: str = "", search=None) -> tuple[list[dict], dict]:
     """Businesses near a town or postal code, and where the search looked. Looks wider once if it finds very few."""
-    category_tag(category)  # a typo fails before any request
+    search = search or globals()["search"]
+    category_tags(category)  # a typo fails before any request
     g = geocode(fetcher, place, country)
     found = search(fetcher, g, category, radius)
     if len(found) < 8:

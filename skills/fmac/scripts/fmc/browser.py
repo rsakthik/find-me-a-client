@@ -135,6 +135,8 @@ class _Socket:
             if first & 128:
                 return whole.decode()
 
+START_WAIT = 30  # seconds
+
 
 class Phone:
     """with Phone() as phone: phone.open(url); phone.shot("before.png")"""
@@ -147,19 +149,22 @@ class Phone:
             args.insert(1, "--no-sandbox")  # Chrome will not start as root without it (containers)
         self.proc = subprocess.Popen(args, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         try:
-            port_file, end = Path(self.dir, "DevToolsActivePort"), time.monotonic() + 20
+            port_file, end = Path(self.dir, "DevToolsActivePort"), time.monotonic() + START_WAIT
             while not (port_file.exists() and "\n" in port_file.read_text()):
                 if self.proc.poll() is not None or time.monotonic() > end:
                     raise BrowserError("the browser did not start")
                 time.sleep(0.05)
             port = port_file.read_text().split()[0]
             direct = urllib.request.build_opener(urllib.request.ProxyHandler({}))
-            page = None
-            while not page:
+            end = time.monotonic() + START_WAIT  # its own time, because a slow computer may need most of the first part to start
+            while True:
                 with direct.open(f"http://127.0.0.1:{port}/json/list", timeout=10) as r:
                     page = next((t for t in json.load(r) if t["type"] == "page"), None)
+                if page:
+                    break
                 if time.monotonic() > end:
                     raise BrowserError("the browser opened no page")
+                time.sleep(0.1)
             self.ws, self.n, self.events = _Socket(page["webSocketDebuggerUrl"]), 0, []
             self.home, self.away, self.frame = "", "", page["id"]
             self.call("Page.enable")

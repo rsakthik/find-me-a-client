@@ -15,7 +15,7 @@ from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "skills/fmac/scripts"))
-from fmc import browser, card, clients, gate, net, osm, site  # noqa: E402
+from fmc import browser, card, clients, gate, net, osm, overture, site  # noqa: E402
 
 spec = importlib.util.spec_from_file_location("fmc_cli", ROOT / "skills/fmac/scripts/fmc.py")
 fmc_cli = importlib.util.module_from_spec(spec)
@@ -96,6 +96,14 @@ class Finder(unittest.TestCase):
             with self.assertRaises(ValueError):
                 osm.build_query(bad, 0, 0, 100)
 
+    def test_a_group_is_one_request(self):
+        q = osm.build_query("lodging", 1, 2, 100)
+        self.assertEqual(q.count("nwr["), 1)
+        self.assertIn('"tourism"~"^(hotel|motel|guest_house|chalet|', q)
+        for kinds in osm.GROUPS.values():
+            self.assertLessEqual(set(kinds), set(osm.CATEGORY_TAGS))
+        self.assertIn('nwr["shop"="bicycle"]', osm.build_query("shop=bicycle", 1, 2, 100))
+
     def test_uses_next_server_when_one_is_busy(self):
         class Fake:
             calls = 0
@@ -127,6 +135,86 @@ class Finder(unittest.TestCase):
             osm.geocode(fetcher, "78704")
         self.assertEqual(osm.geocode(fetcher, "78704", "US")["name"], "United States")
         self.assertIn("countrycodes=us", fetcher.request.call_args[0][0])
+
+
+class Overture(unittest.TestCase):
+    AREA = {"lat": 36.0, "lon": -81.0, "name": "Here"}
+
+    @staticmethod
+    def place(n, **more):
+        return {"id": str(n), "names": {"primary": f"Inn {n}"}, "taxonomy": {"hierarchy": ["lodging", "hotel"]},
+                "websites": [f"https://inn{n}.test/"], "phones": ["+1555"], "emails": None, "brand": {"names": {"primary": None}},
+                "addresses": [{"locality": "Town", "postcode": "1"}], "confidence": 0.9, "operating_status": "open",
+                "bbox": {"xmin": -81.0, "ymin": 36.0}, **more}
+
+    def test_keeps_open_independent_businesses_nearby(self):
+        rows = [self.place(1), self.place(2, operating_status="permanently_closed"), self.place(3, confidence=0.2),
+                self.place(4, brand={"names": {"primary": "Big Hotels"}}), self.place(5, bbox={"xmin": -81.0, "ymin": 36.2}),
+                self.place(6, taxonomy={"hierarchy": ["shopping"]}), self.place(7, websites=["https://www.facebook.com/inn7"]),
+                self.place(8, taxonomy=None), self.place(9, names=None)]
+        found = {r["id"]: r for r in overture.parse(rows, {"lodging"}, self.AREA, 5000)}
+        self.assertEqual(set(found), {"overture/1", "overture/7"})
+        self.assertEqual((found["overture/7"]["website"], found["overture/7"]["only_found_on"]), ("", "https://www.facebook.com/inn7"))
+
+    def test_many_listings_of_one_company_become_the_company(self):
+        rows = [self.place(n, websites=[f"https://www.cabins.test/rentals/{n}"]) for n in range(4)]
+        [only] = overture.parse(rows, {"lodging"}, self.AREA, 5000)
+        self.assertEqual((only["name"], only["website"], only["listings_here"]), ("cabins.test", "https://www.cabins.test/", 4))
+
+    def test_website_addresses_are_tidied(self):
+        for given, want in (("a.test", "http://a.test"), ("http://HTTP://www.a.test/", "http://www.a.test/"),
+                            ("https://a.test/x?utm_source=ig", "https://a.test/x"), ("https://a.test/?id=4", "https://a.test/?id=4")):
+            self.assertEqual(overture.clean(given), want)
+
+    def test_every_kind_has_a_match(self):
+        self.assertEqual(set(osm.CATEGORY_TAGS) - set(overture.KINDS), set())
+        self.assertEqual(overture.names_for("shop=bicycle"), {"bike_store"})
+        self.assertIn("lodging", overture.names_for("lodging"))
+        self.assertIn("plumbing", overture.names_for("home_services"))
+        self.assertIsNone(overture.names_for("shop=cheese"))
+
+    @unittest.skipUnless(overture.load(), "PyArrow is not installed")
+    def test_reads_only_the_part_of_a_file_that_covers_the_area(self):
+        import pyarrow as pa
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d, "part-0.parquet")
+            far = [self.place(n, bbox={"xmin": 10.0, "ymin": 50.0}, emails=["x" * 50 + str(n)]) for n in range(100, 3000)]
+            overture.load().write_table(pa.Table.from_pylist([self.place(1, emails=["a@b.test"]), *far]), path, row_group_size=1)
+            body, asked = path.read_bytes(), []
+
+            def request(url, headers=None, **_):
+                if "list-type" in url:
+                    key = "release/2026-01-01.0/theme=places/type=place/part-0.parquet"
+                    text = (f"<Contents><Key>{key}</Key><Size>{len(body)}</Size></Contents>" if "theme" in url
+                            else "<Prefix>release/2026-01-01.0/</Prefix>")
+                    return net.Response(200, url, {}, text.encode())
+                start, end = map(int, headers["Range"][6:].split("-"))
+                asked.append(end + 1 - start)
+                return net.Response(206, url, {}, body[start:end + 1])
+            fetcher = mock.Mock(request=request)
+            with mock.patch.object(overture, "HOME", Path(d)):
+                self.assertEqual([r["id"] for r in overture.search(fetcher, self.AREA, "lodging", 5000)], ["overture/1"])
+                index = len((Path(d, "overture/2026-01-01.0/part-0.parquet")).read_bytes())
+                self.assertLess(sum(asked) - index, 20_000)
+                asked.clear()
+                overture.search(fetcher, self.AREA, "lodging", 5000)
+                self.assertLess(sum(asked), 20_000)  # the index was kept
+
+    def test_openstreetmap_steps_in_when_overture_fails(self):
+        with tempfile.TemporaryDirectory() as d:
+            a = argparse.Namespace(place="Here", country="", type="hotel", km=4.0, book=str(Path(d, "x/clients.json")))
+            calls = []
+
+            def find(*_, search=None):
+                calls.append(search)
+                if search:
+                    raise net.FetchError("no answer")
+                return [{"id": "node/1"}], {"place": "Here"}
+            with mock.patch.object(overture, "load", return_value=True), mock.patch.object(osm, "find", find):
+                rows, where = fmc_cli.businesses(a, None)
+                self.assertEqual((rows[0]["id"], where["source"], where["overture_failed"]), ("node/1", "OpenStreetMap", "no answer"))
+                fmc_cli.businesses(a, None)
+            self.assertEqual(len(calls), 4)  # the second search tried Overture again
 
 
 class Message(unittest.TestCase):
@@ -254,7 +342,7 @@ class Traps(unittest.TestCase):
             self.assertEqual({r["name"] for r in out["may_be_hacked"]}, {"Shop 2", "Shop 3"})
             self.assertTrue(all(Path(r["picture"]).exists() for r in out["shortlist"]))
             self.assertEqual(Trap.trapped, [])
-            self.assertEqual(fmc_cli.businesses(argparse.Namespace(place="Here", country="", type="restaurant", km=4.0, book=f"{d}/clients.json"), None)[1], {"place": "Here"})
+            self.assertEqual(fmc_cli.businesses(argparse.Namespace(place="Here", country="", type="restaurant", km=4.0, book=f"{d}/clients.json"), None)[1]["place"], "Here")
             on_map.assert_called_once()  # the second time came from the kept copy
 
 

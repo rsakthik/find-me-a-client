@@ -12,7 +12,7 @@ import threading
 import time
 from pathlib import Path
 
-from fmc import card, clients, gate, osm, site
+from fmc import card, clients, gate, osm, overture, site
 from fmc.browser import BrowserError, Phone, SentAway, phone_problems
 from fmc.net import FetchError, Fetcher
 
@@ -25,13 +25,25 @@ def show(x) -> None:
 
 def businesses(a, fetcher) -> tuple[list[dict], dict]:
     """From the map, or from the copy kept for a week, so a second search in the same area starts at once."""
-    key = hashlib.sha256(f"{a.place}|{a.country}|{a.type}|{a.km:g}".lower().encode()).hexdigest()[:16]
+    use_overture = bool(overture.names_for(a.type) and overture.load())
+    key = hashlib.sha256(f"{a.place}|{a.country}|{a.type}|{a.km:g}|{use_overture}".lower().encode()).hexdigest()[:16]
     kept = Path(a.book).parent / ".cache" / f"{key}.json"
     if kept.exists() and time.time() - kept.stat().st_mtime < 7 * 86400:
         rows, where = json.loads(kept.read_text(encoding="utf-8"))
         random.shuffle(rows)
         return rows, where
-    rows, where = osm.find(fetcher, a.place, a.type, int(a.km * 1000), a.country)
+    ask = (fetcher, a.place, a.type, int(a.km * 1000), a.country)
+    try:
+        if not use_overture:
+            raise FetchError("not set up")
+        rows, where = osm.find(*ask, search=overture.search)
+        where["source"] = "Overture Maps"
+    except FetchError as e:
+        rows, where = osm.find(*ask)
+        where["source"] = "OpenStreetMap"
+        if use_overture:
+            where["overture_failed"] = str(e)
+            return rows, where  # not kept, so the next search tries the bigger map again
     kept.parent.mkdir(parents=True, exist_ok=True)
     kept.write_text(json.dumps([rows, where], ensure_ascii=False), encoding="utf-8")
     return rows, where
@@ -69,10 +81,10 @@ def check_many(rows: list[dict], fetcher, end: float) -> list[dict]:
 
 def cmd_find(a):
     start = time.monotonic()
-    known = {r["id"] for r in clients.load(a.book)}
+    known = {x.casefold() for r in clients.load(a.book) for x in (r["id"], r.get("name")) if x}  # names too: ids differ between maps
     fetcher = Fetcher(timeout=8)
     rows, where = businesses(a, fetcher)
-    rows = [r for r in rows if r["id"] not in known]
+    rows = [r for r in rows if not {r["id"].casefold(), r["name"].casefold()} & known]
     end = max(start + a.seconds - 15, time.monotonic() + 10)  # keep some time for the pictures
     checked = check_many([r for r in rows if r["website"]][:a.check], fetcher, end)
     if len(checked) > 2 and all(r["unclear"] or r["problems"][:1] and r["problems"][0]["code"] == "down" for r in checked):
@@ -100,8 +112,12 @@ def cmd_find(a):
     show({"searched": where, "businesses": len(rows), "checked": len(checked), "seconds": round(time.monotonic() - start),
           "shortlist": best,
           "may_be_hacked": [{"name": r["name"], "phone": r["phone"], "why": r["danger"]} for r in unsafe],
-          "no_website_listed": [r for r in rows if not r["website"]][:a.limit],
+          "no_website_listed": sorted((r for r in rows if not r["website"]), key=lambda r: not r["phone"])[:a.limit],
           "note": "Never open or link to a site under may_be_hacked. The map can be out of date, so confirm before you say a business has no website."})
+
+
+def cmd_setup(a):
+    show(overture.setup())
 
 
 def cmd_check(a):
@@ -172,11 +188,12 @@ def main(argv=None) -> int:
     s = add("find", cmd_find, "find local businesses whose website has a problem you can show")
     s.add_argument("place", help='a postal code or a town: 78704, "Austin, Texas"')
     s.add_argument("--country", default="", help="two-letter country code, such as US or IN. Use it with a postal code")
-    s.add_argument("--type", default="restaurant", help="restaurant, dentist, plumber... or a map tag such as shop=bicycle")
+    s.add_argument("--type", default="restaurant", help="lodging, food, health, home_services, one kind such as dentist, or a map tag such as shop=bicycle")
     s.add_argument("--km", type=float, default=4, help="how far to look from the centre, in kilometres")
     s.add_argument("--check", type=int, default=30, help="how many websites to check at most")
     s.add_argument("--limit", type=int, default=3, help="how many to put on the shortlist")
     s.add_argument("--seconds", type=int, default=60, help="aim to finish within this time")
+    add("setup", cmd_setup, "download the free helper that reads the bigger map (once, about 80 to 115 MB with the map index)")
     s = add("check", cmd_check, "check one website, on a phone too")
     s.add_argument("url")
     s.add_argument("--quick", action="store_true", help="skip the phone check")
